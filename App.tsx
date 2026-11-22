@@ -400,11 +400,7 @@ function MainTabsInner() {
             }
           },
         })}
-        tabBar={(props) => (
-          <View style={{ paddingBottom: insets.bottom }}>
-            <GlassmorphicTabBar {...props} />
-          </View>
-        )}
+        tabBar={(props) => <GlassmorphicTabBar {...props} />}
         screenOptions={({ route }) => ({
           tabBarIcon: ({ focused, color, size }) => {
             let iconName: keyof typeof Ionicons.glyphMap;

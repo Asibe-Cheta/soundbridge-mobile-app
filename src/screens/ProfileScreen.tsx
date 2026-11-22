@@ -20,7 +20,7 @@ import {
   Animated,
 } from 'react-native';
 import { useFocusEffect, useScrollToTop } from '@react-navigation/native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import VerifiedBadge from '../components/VerifiedBadge';
@@ -165,6 +165,7 @@ export default function ProfileScreen() {
   const [loading, setLoading] = useState(false); // Start as false for instant cache display
   const scrollRef = useRef<ScrollView>(null);
   useScrollToTop(scrollRef);
+  const insets = useSafeAreaInsets();
   const initialCacheLoadRef = useRef(false);
   const [notificationsEnabled, setNotificationsEnabled] = useState(true);
   const [collaborationEnabled, setCollaborationEnabled] = useState(true);
@@ -2752,7 +2753,7 @@ export default function ProfileScreen() {
       <ScrollView
         ref={scrollRef}
         style={styles.scrollContainer}
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[styles.scrollContent, { paddingBottom: 120 + insets.bottom }]}
         showsVerticalScrollIndicator={false}
         refreshControl={
           activeTab === 'overview' ? (
@@ -3214,7 +3215,11 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   scrollContent: {
-    paddingBottom: 120, // Extra space for mini player
+    // paddingBottom is computed at render time (120 + insets.bottom) — the
+    // floating tab bar is absolutely positioned and reserves no layout
+    // space of its own, so content must clear its real height manually or
+    // the last section (e.g. the username field while editing) renders
+    // underneath it instead of being scrollable past it.
   },
   profileHeader: {
     marginBottom: 0,
