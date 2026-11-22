@@ -22,7 +22,6 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import QRCode from 'react-native-qrcode-svg';
-import * as MediaLibrary from 'expo-media-library';
 import * as ExpoSharing from 'expo-sharing';
 import * as Print from 'expo-print';
 import * as FileSystem from 'expo-file-system/legacy';
@@ -194,7 +193,9 @@ export default function LiveSessionsScreen({ navigation }: any) {
     }
   };
 
-  const handleShareTipRoom = async () => {
+  // Plain-link fallback for installed builds that predate the native QR-image
+  // export modules (view-shot/expo-sharing) — see handleShareQr below.
+  const handleShareTipRoomLink = async () => {
     if (!tipRoomUrl) return;
     try {
       await Share.share({
@@ -230,31 +231,17 @@ export default function LiveSessionsScreen({ navigation }: any) {
     }
   };
 
-  const handleSaveQrImage = async () => {
+  // Primary "Share" action — shares the QR as an image via the native share
+  // sheet, which already offers "Save Image"/"Save to Photos" as one of its
+  // targets on both iOS and Android, so no separate save button is needed.
+  // Falls back to a plain link share on installed builds that predate the
+  // native view-shot/expo-sharing modules (captureRef is null in that case).
+  const handleShareQr = async () => {
     if (exportBusy) return;
-    setExportBusy(true);
-    try {
-      const { status } = await MediaLibrary.requestPermissionsAsync();
-      if (status !== 'granted') {
-        Alert.alert('Permission required', 'Allow photo library access to save your Tip Room QR code.');
-        return;
-      }
-      const result = await captureExportCard();
-      if (!result) {
-        Alert.alert('Error', 'Could not create the QR image. Please try again.');
-        return;
-      }
-      await MediaLibrary.saveToLibraryAsync(result.uri);
-      Alert.alert('Saved', 'Your Tip Room QR code has been saved to your photos.');
-    } catch {
-      Alert.alert('Error', 'Could not save the QR image. Please try again.');
-    } finally {
-      setExportBusy(false);
+    if (!captureRef) {
+      await handleShareTipRoomLink();
+      return;
     }
-  };
-
-  const handleShareQrImage = async () => {
-    if (exportBusy) return;
     setExportBusy(true);
     try {
       const result = await captureExportCard();
@@ -437,44 +424,26 @@ export default function LiveSessionsScreen({ navigation }: any) {
           )}
         </View>
 
-        {/* Share button */}
+        {/* Share button — shares the QR as an image; the native share sheet's
+            own "Save Image"/"Save to Photos" target covers saving it. */}
         <TouchableOpacity
           style={[styles.shareBtn, { backgroundColor: theme.colors.primary }]}
-          onPress={handleShareTipRoom}
-          disabled={!tipRoomUrl}
+          onPress={handleShareQr}
+          disabled={!tipRoomUrl || exportBusy}
           activeOpacity={0.85}
         >
-          <Ionicons name="share-social-outline" size={18} color="#fff" />
-          <Text style={styles.shareBtnText}>Share Tip Room Link</Text>
+          {exportBusy ? (
+            <ActivityIndicator size="small" color="#fff" />
+          ) : (
+            <>
+              <Ionicons name="share-social-outline" size={18} color="#fff" />
+              <Text style={styles.shareBtnText}>Share</Text>
+            </>
+          )}
         </TouchableOpacity>
 
-        {/* Export actions — Save/Share the QR as an image, or as a PDF */}
         {tipRoomUrl && (
           <View style={styles.exportRow}>
-            <TouchableOpacity
-              style={[styles.exportBtn, { borderColor: theme.colors.border }]}
-              onPress={handleSaveQrImage}
-              disabled={exportBusy}
-              activeOpacity={0.8}
-            >
-              {exportBusy ? (
-                <ActivityIndicator size="small" color={theme.colors.textSecondary} />
-              ) : (
-                <>
-                  <Ionicons name="download-outline" size={16} color={theme.colors.text} />
-                  <Text style={[styles.exportBtnText, { color: theme.colors.text }]}>Save Image</Text>
-                </>
-              )}
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={[styles.exportBtn, { borderColor: theme.colors.border }]}
-              onPress={handleShareQrImage}
-              disabled={exportBusy}
-              activeOpacity={0.8}
-            >
-              <Ionicons name="image-outline" size={16} color={theme.colors.text} />
-              <Text style={[styles.exportBtnText, { color: theme.colors.text }]}>Share Image</Text>
-            </TouchableOpacity>
             <TouchableOpacity
               style={[styles.exportBtn, { borderColor: theme.colors.border }]}
               onPress={handleSharePdfPrompt}
@@ -482,7 +451,7 @@ export default function LiveSessionsScreen({ navigation }: any) {
               activeOpacity={0.8}
             >
               <Ionicons name="document-outline" size={16} color={theme.colors.text} />
-              <Text style={[styles.exportBtnText, { color: theme.colors.text }]}>Share PDF</Text>
+              <Text style={[styles.exportBtnText, { color: theme.colors.text }]}>Share as PDF</Text>
             </TouchableOpacity>
           </View>
         )}
