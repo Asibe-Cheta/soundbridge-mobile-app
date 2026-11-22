@@ -35,6 +35,7 @@ import { SystemTypography as Typography } from '../constants/Typography';
 import RequestRoomBanner from '../components/RequestRoomBanner';
 import RadioLabCard from '../components/RadioLabCard';
 import { isCreator as hasCreatorAccess } from '../utils/roles';
+import { summarizeTipRows, formatTipStat, emptyPeriodTipStats, PeriodTipStats } from '../utils/tipStats';
 
 const TIP_BASE_URL = 'https://soundbridge.live/tip';
 
@@ -54,12 +55,9 @@ const PDF_PAGE_SIZES: Record<'A6' | 'A4', { width: number; height: number }> = {
 };
 
 interface TipStats {
-  todayAmount: number;
-  todayCount: number;
-  weekAmount: number;
-  weekCount: number;
-  monthAmount: number;
-  monthCount: number;
+  today: PeriodTipStats;
+  week: PeriodTipStats;
+  month: PeriodTipStats;
 }
 
 export default function LiveSessionsScreen({ navigation }: any) {
@@ -133,26 +131,16 @@ export default function LiveSessionsScreen({ navigation }: any) {
 
       const { data } = await supabase
         .from('tip_room_tips')
-        .select('amount, tipped_at')
+        .select('amount, currency, amount_usd_cents, tipped_at')
         .eq('creator_id', user.id);
 
       const rows = data ?? [];
-      const sumAndCount = (after: string) => {
-        const filtered = rows.filter(r => r.tipped_at >= after);
-        return {
-          amount: filtered.reduce((s, r) => s + Number(r.amount), 0),
-          count: filtered.length,
-        };
-      };
-
-      const today = sumAndCount(todayStart);
-      const week = sumAndCount(weekStart);
-      const month = sumAndCount(monthStart);
+      const forPeriod = (after: string) => summarizeTipRows(rows.filter(r => r.tipped_at >= after));
 
       setTipStats({
-        todayAmount: today.amount, todayCount: today.count,
-        weekAmount: week.amount,  weekCount: week.count,
-        monthAmount: month.amount, monthCount: month.count,
+        today: forPeriod(todayStart),
+        week: forPeriod(weekStart),
+        month: forPeriod(monthStart),
       });
     } catch (err) {
       console.error('Tip stats error:', err);
@@ -330,9 +318,6 @@ export default function LiveSessionsScreen({ navigation }: any) {
       { text: 'Cancel', style: 'cancel' },
     ]);
   };
-
-  const formatCurrency = (amount: number) =>
-    `£${amount.toFixed(2)}`;
 
   // ── Render ──────────────────────────────────────────────────────────────────
 
@@ -536,18 +521,34 @@ export default function LiveSessionsScreen({ navigation }: any) {
           <ActivityIndicator color={theme.colors.primary} style={{ marginTop: 16 }} />
         ) : (
           <View style={styles.statsRow}>
-            {[
-              { label: 'Today', amount: tipStats?.todayAmount ?? 0, count: tipStats?.todayCount ?? 0 },
-              { label: 'This week', amount: tipStats?.weekAmount ?? 0, count: tipStats?.weekCount ?? 0 },
-              { label: 'This month', amount: tipStats?.monthAmount ?? 0, count: tipStats?.monthCount ?? 0 },
-            ].map(s => (
-              <View key={s.label} style={[styles.statCard, { backgroundColor: theme.colors.card, borderColor: theme.colors.border }]}>
-                <Text style={[styles.statAmount, { color: theme.colors.primary }]}>{formatCurrency(s.amount)}</Text>
-                <Text style={[styles.statCount, { color: theme.colors.textSecondary }]}>{s.count} {s.count === 1 ? 'tip' : 'tips'}</Text>
-                <Text style={[styles.statLabel, { color: theme.colors.textSecondary }]}>{s.label}</Text>
-              </View>
-            ))}
+            {([
+              { label: 'Today', period: tipStats?.today ?? emptyPeriodTipStats() },
+              { label: 'This week', period: tipStats?.week ?? emptyPeriodTipStats() },
+              { label: 'This month', period: tipStats?.month ?? emptyPeriodTipStats() },
+            ] as { label: string; period: PeriodTipStats }[]).map(s => {
+              const formatted = formatTipStat(s.period);
+              return (
+                <View key={s.label} style={[styles.statCard, { backgroundColor: theme.colors.card, borderColor: theme.colors.border }]}>
+                  <Text style={[styles.statAmount, { color: theme.colors.primary }]}>
+                    {formatted.primary}{formatted.approx ? '*' : ''}
+                  </Text>
+                  {formatted.secondary && (
+                    <Text style={[styles.statSecondary, { color: theme.colors.textSecondary }]}>
+                      ({formatted.secondary})
+                    </Text>
+                  )}
+                  <Text style={[styles.statCount, { color: theme.colors.textSecondary }]}>{s.period.count} {s.period.count === 1 ? 'tip' : 'tips'}</Text>
+                  <Text style={[styles.statLabel, { color: theme.colors.textSecondary }]}>{s.label}</Text>
+                </View>
+              );
+            })}
           </View>
+        )}
+
+        {!loadingStats && [tipStats?.today, tipStats?.week, tipStats?.month].some(p => p && p.approxCount > 0) && (
+          <Text style={[styles.tipRoomApproxNote, { color: theme.colors.textSecondary }]}>
+            * includes tips not yet converted to USD
+          </Text>
         )}
 
         <Text style={[styles.tipRoomNote, { color: theme.colors.textSecondary }]}>
@@ -755,8 +756,13 @@ const styles = StyleSheet.create({
     flex: 1, borderRadius: 16, borderWidth: 1, padding: 14, alignItems: 'center', gap: 4,
   },
   statAmount: { fontSize: 20, fontWeight: '800', letterSpacing: -0.8, fontFamily: Typography.body.fontFamily },
+  statSecondary: { fontSize: 12, fontFamily: Typography.body.fontFamily },
   statCount: { fontSize: 12, fontFamily: Typography.body.fontFamily },
   statLabel: { fontSize: 11, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 0.4, fontFamily: Typography.body.fontFamily },
+  tipRoomApproxNote: {
+    fontSize: 11, textAlign: 'center', fontFamily: Typography.body.fontFamily,
+    marginTop: -14, marginBottom: 14,
+  },
   tipRoomNote: {
     fontSize: 13, lineHeight: 19, textAlign: 'center', fontFamily: Typography.body.fontFamily,
     marginBottom: 24,
