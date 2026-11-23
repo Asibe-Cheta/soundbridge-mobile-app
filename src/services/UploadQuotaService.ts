@@ -2,7 +2,6 @@ import { Session } from '@supabase/supabase-js';
 import { apiFetch } from '../lib/apiClient';
 import RevenueCatService from './RevenueCatService';
 import { config } from '../config/environment';
-import { supabase } from '../lib/supabase';
 import {
   getStorageQuotaCached,
   StorageQuota,
@@ -247,24 +246,16 @@ export async function getUploadQuota(
       console.log(`⚠️ Tier mismatch detected! RevenueCat: ${tier}, Database: ${backendTier}`);
       console.log('🔄 Auto-syncing database to match RevenueCat...');
 
-      try {
-        const { error: syncError } = await supabase
-          .from('profiles')
-          .update({
-            subscription_tier: tier,
-            subscription_status: 'active',
-            subscription_updated_at: new Date().toISOString(),
-          })
-          .eq('id', userId);
-
-        if (syncError) {
-          console.error('❌ Failed to sync database:', syncError.message);
-        } else {
-          console.log(`✅ Database synced: subscription_tier = ${tier}`);
-        }
-      } catch (syncErr) {
-        console.error('❌ Exception syncing database:', syncErr);
-      }
+      // profiles.subscription_tier/status/updated_at are no longer writable
+      // from the client (RLS) — the server verifies the real tier against
+      // RevenueCat's own API and writes those columns itself. On a 502
+      // (RevenueCat API unreachable) the server leaves the existing tier
+      // untouched and returns a placeholder { success: false, tier: 'free' }
+      // that must not be treated as a real value — syncWithBackend already
+      // swallows that case as "retry later" with no throw/UI. The quota
+      // decision below uses the RevenueCat SDK's own `tier` regardless of
+      // whether this sync succeeds, so there's nothing else to branch on here.
+      await RevenueCatService.syncWithBackend(customerInfo);
     }
 
     if (tier === 'unlimited') {

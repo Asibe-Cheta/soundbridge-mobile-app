@@ -232,67 +232,6 @@ class RevenueService {
     }
   }
 
-  async updateSubscription(userId: string, tier: 'pro', billingCycle: 'monthly' | 'yearly'): Promise<{ success: boolean; error?: any }> {
-    try {
-      // Defensive: if tier is 'enterprise', treat as 'pro'
-      const normalizedTier = tier === 'enterprise' ? 'pro' : tier;
-      const amounts = {
-        pro: { monthly: 9.99, yearly: 99.99 },
-      };
-
-      const subscriptionData = {
-        user_id: userId,
-        tier: normalizedTier,
-        status: 'active',
-        current_period_start: new Date().toISOString(),
-        current_period_end: new Date(Date.now() + (billingCycle === 'monthly' ? 30 : 365) * 24 * 60 * 60 * 1000).toISOString(),
-        cancel_at_period_end: false,
-        amount: amounts[normalizedTier][billingCycle],
-        currency: 'USD',
-        billing_cycle: billingCycle,
-        is_active: true,
-        updated_at: new Date().toISOString()
-      };
-
-      const { error } = await supabase
-        .from('subscriptions')
-        .upsert(subscriptionData, {
-          onConflict: 'user_id',
-          ignoreDuplicates: false
-        });
-
-      if (error) {
-        throw error;
-      }
-
-      return { success: true };
-    } catch (error) {
-      console.error('Error updating subscription:', error);
-      return { success: false, error };
-    }
-  }
-
-  async cancelSubscription(userId: string): Promise<{ success: boolean; error?: any }> {
-    try {
-      const { error } = await supabase
-        .from('subscriptions')
-        .update({ 
-          cancel_at_period_end: true,
-          updated_at: new Date().toISOString()
-        })
-        .eq('user_id', userId);
-
-      if (error) {
-        throw error;
-      }
-
-      return { success: true };
-    } catch (error) {
-      console.error('Error cancelling subscription:', error);
-      return { success: false, error };
-    }
-  }
-
   // Usage Statistics
   async getUsageStats(userId: string): Promise<UsageStats | null> {
     try {
@@ -351,31 +290,6 @@ class RevenueService {
     } catch (error) {
       console.error('Error fetching revenue data:', error);
       throw error;
-    }
-  }
-
-  async requestPayout(userId: string, amount: number): Promise<{ success: boolean; error?: any }> {
-    try {
-      const payoutRequest = {
-        user_id: userId,
-        amount,
-        currency: 'USD',
-        status: 'pending',
-        requested_at: new Date().toISOString()
-      };
-
-      const { error } = await supabase
-        .from('payout_requests')
-        .insert(payoutRequest);
-
-      if (error) {
-        throw error;
-      }
-
-      return { success: true };
-    } catch (error) {
-      console.error('Error requesting payout:', error);
-      return { success: false, error };
     }
   }
 
