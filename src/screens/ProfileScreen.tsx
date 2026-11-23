@@ -2841,26 +2841,16 @@ export default function ProfileScreen() {
               <View style={styles.profileInfoOverlay}>
                 {isEditing ? (
                   <>
-                    {/* Display Name and Username moved out of this overlay —
-                        see editBasicInfoSection below the banner. This overlay
+                    {/* First/Last Name moved out of this overlay — see
+                        editBasicInfoSection below the banner. Display Name
+                        and Username are the prominent, immediately-visible
+                        fields now (per user feedback — they used to be
+                        buried below the photo as if secondary), but they're
+                        deliberately placed LAST here, not first: this overlay
                         is position: absolute, bottom: 0 and grows upward as
-                        edit-mode content gets taller; on short screens the
-                        earliest fields got pushed above the banner's own top
-                        edge and were unreachable even by scrolling. */}
-                    <TextInput
-                      style={[styles.editInputOverlay, { backgroundColor: 'rgba(0, 0, 0, 0.5)', color: '#FFFFFF' }]}
-                      value={editingProfile.first_name ?? ''}
-                      onChangeText={(text) => setEditingProfile(prev => ({ ...prev, first_name: text }))}
-                      placeholder="First Name (optional)"
-                      placeholderTextColor="rgba(255, 255, 255, 0.7)"
-                    />
-                    <TextInput
-                      style={[styles.editInputOverlay, { backgroundColor: 'rgba(0, 0, 0, 0.5)', color: '#FFFFFF' }]}
-                      value={editingProfile.last_name ?? ''}
-                      onChangeText={(text) => setEditingProfile(prev => ({ ...prev, last_name: text }))}
-                      placeholder="Last Name (optional)"
-                      placeholderTextColor="rgba(255, 255, 255, 0.7)"
-                    />
+                        edit-mode content gets taller, so whichever field
+                        renders first is pushed highest and is the one at
+                        risk of going off the top edge on short screens. */}
                     <TextInput
                       style={[styles.editInputOverlay, { backgroundColor: 'rgba(0, 0, 0, 0.5)', color: '#FFFFFF' }]}
                       value={editingProfile.professional_headline}
@@ -2885,6 +2875,42 @@ export default function ProfileScreen() {
                       placeholder="Location (e.g., Lagos, Nigeria)"
                       placeholderTextColor="rgba(255, 255, 255, 0.7)"
                     />
+                    <TextInput
+                      style={[styles.editInputOverlay, { backgroundColor: 'rgba(0, 0, 0, 0.5)', color: '#FFFFFF' }]}
+                      value={editingProfile.display_name}
+                      onChangeText={(text) => setEditingProfile(prev => ({ ...prev, display_name: text }))}
+                      placeholder="Display Name"
+                      placeholderTextColor="rgba(255, 255, 255, 0.7)"
+                      maxLength={60}
+                    />
+                    <View style={[styles.editInputOverlay, styles.usernameInputRow, { backgroundColor: 'rgba(0, 0, 0, 0.5)', borderColor: 'rgba(255, 255, 255, 0.3)' }]}>
+                      <Text style={[styles.usernameAtSign, { color: 'rgba(255, 255, 255, 0.7)' }]}>@</Text>
+                      <TextInput
+                        style={[styles.usernameInputField, { color: '#FFFFFF' }]}
+                        value={editingProfile.username ?? ''}
+                        onChangeText={(text) => setEditingProfile(prev => ({ ...prev, username: text.toLowerCase().replace(/[^a-z0-9_]/g, '') }))}
+                        placeholder="username"
+                        placeholderTextColor="rgba(255, 255, 255, 0.7)"
+                        autoCapitalize="none"
+                        maxLength={30}
+                        editable={!usernameLocked}
+                      />
+                    </View>
+                    {usernameLocked && usernameCooldownUntil ? (
+                      <Text style={[styles.usernameHintText, { color: '#FBBF24', marginTop: -4 }]}>
+                        You can next change your username on {usernameCooldownUntil.toLocaleDateString()}.
+                      </Text>
+                    ) : usernameReserved ? (
+                      <Text style={[styles.usernameHintText, { color: '#F87171', marginTop: -4 }]}>This username is reserved.</Text>
+                    ) : checkingUsername ? (
+                      <Text style={[styles.usernameHintText, { color: 'rgba(255,255,255,0.7)', marginTop: -4 }]}>Checking...</Text>
+                    ) : usernameAvailable === true ? (
+                      <Text style={[styles.usernameHintText, { color: '#34D399', marginTop: -4 }]}>Available</Text>
+                    ) : usernameAvailable === false ? (
+                      <Text style={[styles.usernameHintText, { color: '#F87171', marginTop: -4 }]}>Already taken</Text>
+                    ) : (editingProfile.username?.length ?? 0) > 0 && (editingProfile.username?.length ?? 0) < 3 ? (
+                      <Text style={[styles.usernameHintText, { color: 'rgba(255,255,255,0.7)', marginTop: -4 }]}>Minimum 3 characters</Text>
+                    ) : null}
                   </>
                 ) : (
                   <>
@@ -2961,49 +2987,28 @@ export default function ProfileScreen() {
           </View>
         </View>
 
-        {/* Display Name + Username — normal (non-overlay) section, not
-            clipped on short screens the way the photo-overlay fields were */}
+        {/* First/Last Name — secondary, optional fields, demoted here out of
+            the photo overlay now that Display Name + Username (the ones
+            people actually look for) live there instead. */}
         {isEditing && (
           <View style={[styles.editBasicInfoSection, { backgroundColor: theme.colors.card, borderColor: theme.colors.border }]}>
-            <Text style={[styles.editBasicInfoLabel, { color: theme.colors.textSecondary }]}>Display Name</Text>
+            <Text style={[styles.editBasicInfoLabel, { color: theme.colors.textSecondary }]}>First Name (optional)</Text>
             <TextInput
               style={[styles.editBasicInfoInput, { color: theme.colors.text, borderColor: theme.colors.border }]}
-              value={editingProfile.display_name}
-              onChangeText={(text) => setEditingProfile(prev => ({ ...prev, display_name: text }))}
-              placeholder="Display Name"
+              value={editingProfile.first_name ?? ''}
+              onChangeText={(text) => setEditingProfile(prev => ({ ...prev, first_name: text }))}
+              placeholder="First Name"
               placeholderTextColor={theme.colors.textSecondary}
-              maxLength={60}
             />
 
-            <Text style={[styles.editBasicInfoLabel, { color: theme.colors.textSecondary, marginTop: 14 }]}>Username</Text>
-            <View style={[styles.editBasicInfoInput, styles.usernameInputRow, { borderColor: theme.colors.border }]}>
-              <Text style={[styles.usernameAtSign, { color: theme.colors.textSecondary }]}>@</Text>
-              <TextInput
-                style={[styles.usernameInputField, { color: theme.colors.text }]}
-                value={editingProfile.username ?? ''}
-                onChangeText={(text) => setEditingProfile(prev => ({ ...prev, username: text.toLowerCase().replace(/[^a-z0-9_]/g, '') }))}
-                placeholder="username"
-                placeholderTextColor={theme.colors.textSecondary}
-                autoCapitalize="none"
-                maxLength={30}
-                editable={!usernameLocked}
-              />
-            </View>
-            {usernameLocked && usernameCooldownUntil ? (
-              <Text style={[styles.usernameHintText, { color: '#F59E0B' }]}>
-                You can next change your username on {usernameCooldownUntil.toLocaleDateString()}.
-              </Text>
-            ) : usernameReserved ? (
-              <Text style={[styles.usernameHintText, { color: '#EF4444' }]}>This username is reserved.</Text>
-            ) : checkingUsername ? (
-              <Text style={[styles.usernameHintText, { color: theme.colors.textSecondary }]}>Checking...</Text>
-            ) : usernameAvailable === true ? (
-              <Text style={[styles.usernameHintText, { color: '#10B981' }]}>Available</Text>
-            ) : usernameAvailable === false ? (
-              <Text style={[styles.usernameHintText, { color: '#EF4444' }]}>Already taken</Text>
-            ) : (editingProfile.username?.length ?? 0) > 0 && (editingProfile.username?.length ?? 0) < 3 ? (
-              <Text style={[styles.usernameHintText, { color: theme.colors.textSecondary }]}>Minimum 3 characters</Text>
-            ) : null}
+            <Text style={[styles.editBasicInfoLabel, { color: theme.colors.textSecondary, marginTop: 14 }]}>Last Name (optional)</Text>
+            <TextInput
+              style={[styles.editBasicInfoInput, { color: theme.colors.text, borderColor: theme.colors.border }]}
+              value={editingProfile.last_name ?? ''}
+              onChangeText={(text) => setEditingProfile(prev => ({ ...prev, last_name: text }))}
+              placeholder="Last Name"
+              placeholderTextColor={theme.colors.textSecondary}
+            />
           </View>
         )}
 
