@@ -2837,116 +2837,50 @@ export default function ProfileScreen() {
                 </TouchableOpacity>
               ) : null}
               
-              {/* User Info Overlay */}
+              {/* User Info Overlay — always shows the saved profile (never
+                  editingProfile's draft), even while isEditing. The actual
+                  edit form lives in editBasicInfoSection below the banner,
+                  not here: this overlay is position: absolute, bottom: 0
+                  inside a fixed-height, overflow: hidden photo container
+                  (profileBannerContainer), so any content here that grows
+                  taller than the photo gets silently clipped at the top and
+                  is unreachable by scrolling — that's the bug that hit
+                  First/Last Name, then Display Name/Username, when they were
+                  rendered here as edit fields. Keeping this block's content
+                  identical in both states keeps its height constant, which
+                  is the only way to guarantee nothing in it ever clips. */}
               <View style={styles.profileInfoOverlay}>
-                {isEditing ? (
-                  <>
-                    {/* First/Last Name moved out of this overlay — see
-                        editBasicInfoSection below the banner. Display Name
-                        and Username are the prominent, immediately-visible
-                        fields now (per user feedback — they used to be
-                        buried below the photo as if secondary), but they're
-                        deliberately placed LAST here, not first: this overlay
-                        is position: absolute, bottom: 0 and grows upward as
-                        edit-mode content gets taller, so whichever field
-                        renders first is pushed highest and is the one at
-                        risk of going off the top edge on short screens. */}
-                    <TextInput
-                      style={[styles.editInputOverlay, { backgroundColor: 'rgba(0, 0, 0, 0.5)', color: '#FFFFFF' }]}
-                      value={editingProfile.professional_headline}
-                      onChangeText={(text) => setEditingProfile(prev => ({ ...prev, professional_headline: text }))}
-                      placeholder="Professional Headline (e.g., Music Producer)"
-                      placeholderTextColor="rgba(255, 255, 255, 0.7)"
-                      maxLength={120}
-                    />
-                    <TextInput
-                      style={[styles.editInputOverlay, styles.bioInputOverlay, { backgroundColor: 'rgba(0, 0, 0, 0.5)', color: '#FFFFFF' }]}
-                      value={editingProfile.bio}
-                      onChangeText={(text) => setEditingProfile(prev => ({ ...prev, bio: text }))}
-                      placeholder="Bio"
-                      placeholderTextColor="rgba(255, 255, 255, 0.7)"
-                      multiline
-                      numberOfLines={3}
-                    />
-                    <TextInput
-                      style={[styles.editInputOverlay, { backgroundColor: 'rgba(0, 0, 0, 0.5)', color: '#FFFFFF' }]}
-                      value={editingProfile.location}
-                      onChangeText={(text) => setEditingProfile(prev => ({ ...prev, location: text }))}
-                      placeholder="Location (e.g., Lagos, Nigeria)"
-                      placeholderTextColor="rgba(255, 255, 255, 0.7)"
-                    />
-                    <TextInput
-                      style={[styles.editInputOverlay, { backgroundColor: 'rgba(0, 0, 0, 0.5)', color: '#FFFFFF' }]}
-                      value={editingProfile.display_name}
-                      onChangeText={(text) => setEditingProfile(prev => ({ ...prev, display_name: text }))}
-                      placeholder="Display Name"
-                      placeholderTextColor="rgba(255, 255, 255, 0.7)"
-                      maxLength={60}
-                    />
-                    <View style={[styles.editInputOverlay, styles.usernameInputRow, { backgroundColor: 'rgba(0, 0, 0, 0.5)', borderColor: 'rgba(255, 255, 255, 0.3)' }]}>
-                      <Text style={[styles.usernameAtSign, { color: 'rgba(255, 255, 255, 0.7)' }]}>@</Text>
-                      <TextInput
-                        style={[styles.usernameInputField, { color: '#FFFFFF' }]}
-                        value={editingProfile.username ?? ''}
-                        onChangeText={(text) => setEditingProfile(prev => ({ ...prev, username: text.toLowerCase().replace(/[^a-z0-9_]/g, '') }))}
-                        placeholder="username"
-                        placeholderTextColor="rgba(255, 255, 255, 0.7)"
-                        autoCapitalize="none"
-                        maxLength={30}
-                        editable={!usernameLocked}
-                      />
+                <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 4 }}>
+                  <Text style={styles.displayNameOverlay}>{profile?.display_name}</Text>
+                  {profile?.is_verified && <VerifiedBadge size={16} />}
+                  {profile?.early_adopter && (
+                    <View style={styles.earlyAdopterBadge}>
+                      <Ionicons name="rocket" size={10} color="#FFFFFF" />
+                      <Text style={styles.earlyAdopterBadgeText}>Early</Text>
                     </View>
-                    {usernameLocked && usernameCooldownUntil ? (
-                      <Text style={[styles.usernameHintText, { color: '#FBBF24', marginTop: -4 }]}>
-                        You can next change your username on {usernameCooldownUntil.toLocaleDateString()}.
-                      </Text>
-                    ) : usernameReserved ? (
-                      <Text style={[styles.usernameHintText, { color: '#F87171', marginTop: -4 }]}>This username is reserved.</Text>
-                    ) : checkingUsername ? (
-                      <Text style={[styles.usernameHintText, { color: 'rgba(255,255,255,0.7)', marginTop: -4 }]}>Checking...</Text>
-                    ) : usernameAvailable === true ? (
-                      <Text style={[styles.usernameHintText, { color: '#34D399', marginTop: -4 }]}>Available</Text>
-                    ) : usernameAvailable === false ? (
-                      <Text style={[styles.usernameHintText, { color: '#F87171', marginTop: -4 }]}>Already taken</Text>
-                    ) : (editingProfile.username?.length ?? 0) > 0 && (editingProfile.username?.length ?? 0) < 3 ? (
-                      <Text style={[styles.usernameHintText, { color: 'rgba(255,255,255,0.7)', marginTop: -4 }]}>Minimum 3 characters</Text>
-                    ) : null}
-                  </>
-                ) : (
-                  <>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 4 }}>
-                      <Text style={styles.displayNameOverlay}>{profile?.display_name}</Text>
-                      {profile?.is_verified && <VerifiedBadge size={16} />}
-                      {profile?.early_adopter && (
-                        <View style={styles.earlyAdopterBadge}>
-                          <Ionicons name="rocket" size={10} color="#FFFFFF" />
-                          <Text style={styles.earlyAdopterBadgeText}>Early</Text>
-                        </View>
-                      )}
-                      {isSelfLive && (
-                        <View style={{ marginLeft: 6 }}>
-                          <LiveBadge size="small" />
-                        </View>
-                      )}
+                  )}
+                  {isSelfLive && (
+                    <View style={{ marginLeft: 6 }}>
+                      <LiveBadge size="small" />
                     </View>
-                    <Text style={styles.usernameOverlay}>@{profile?.username}</Text>
-                    {profile?.professional_headline && (
-                      <Text style={styles.headlineOverlay}>{profile.professional_headline}</Text>
-                    )}
-                    {profile?.bio && (
-                      <Text style={styles.bioOverlay}>{profile.bio}</Text>
-                    )}
-                    {profile?.location && (
-                      <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 4 }}>
-                        <Ionicons name="location-outline" size={12} color="rgba(255,255,255,0.8)" />
-                        <Text style={[styles.bioOverlay, { marginTop: 0, marginLeft: 3 }]}>{profile.location}</Text>
-                      </View>
-                    )}
-                    {/* External Portfolio Links */}
-                    {!isEditing && externalLinks.length > 0 && (
-                      <ExternalLinksDisplay links={externalLinks} showClickCounts={false} />
-                    )}
-                  </>
+                  )}
+                </View>
+                <Text style={styles.usernameOverlay}>@{profile?.username}</Text>
+                {profile?.professional_headline && (
+                  <Text style={styles.headlineOverlay}>{profile.professional_headline}</Text>
+                )}
+                {profile?.bio && (
+                  <Text style={styles.bioOverlay}>{profile.bio}</Text>
+                )}
+                {profile?.location && (
+                  <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 4 }}>
+                    <Ionicons name="location-outline" size={12} color="rgba(255,255,255,0.8)" />
+                    <Text style={[styles.bioOverlay, { marginTop: 0, marginLeft: 3 }]}>{profile.location}</Text>
+                  </View>
+                )}
+                {/* External Portfolio Links */}
+                {!isEditing && externalLinks.length > 0 && (
+                  <ExternalLinksDisplay links={externalLinks} showClickCounts={false} />
                 )}
 
                 {/* Stats Overlay - Clickable */}
@@ -2987,12 +2921,84 @@ export default function ProfileScreen() {
           </View>
         </View>
 
-        {/* First/Last Name — secondary, optional fields, demoted here out of
-            the photo overlay now that Display Name + Username (the ones
-            people actually look for) live there instead. */}
+        {/* All editable fields live here, in normal scroll flow — not inside
+            the photo overlay above, which clips anything taller than the
+            fixed-height banner. Display Name/Username lead (the fields
+            people actually look for), then Headline/Bio/Location, then the
+            rarely-used, optional First/Last Name last. */}
         {isEditing && (
           <View style={[styles.editBasicInfoSection, { backgroundColor: theme.colors.card, borderColor: theme.colors.border }]}>
-            <Text style={[styles.editBasicInfoLabel, { color: theme.colors.textSecondary }]}>First Name (optional)</Text>
+            <Text style={[styles.editBasicInfoLabel, { color: theme.colors.textSecondary }]}>Display Name</Text>
+            <TextInput
+              style={[styles.editBasicInfoInput, { color: theme.colors.text, borderColor: theme.colors.border }]}
+              value={editingProfile.display_name}
+              onChangeText={(text) => setEditingProfile(prev => ({ ...prev, display_name: text }))}
+              placeholder="Display Name"
+              placeholderTextColor={theme.colors.textSecondary}
+              maxLength={60}
+            />
+
+            <Text style={[styles.editBasicInfoLabel, { color: theme.colors.textSecondary, marginTop: 14 }]}>Username</Text>
+            <View style={[styles.editBasicInfoInput, styles.usernameInputRow, { borderColor: theme.colors.border }]}>
+              <Text style={[styles.usernameAtSign, { color: theme.colors.textSecondary }]}>@</Text>
+              <TextInput
+                style={[styles.usernameInputField, { color: theme.colors.text }]}
+                value={editingProfile.username ?? ''}
+                onChangeText={(text) => setEditingProfile(prev => ({ ...prev, username: text.toLowerCase().replace(/[^a-z0-9_]/g, '') }))}
+                placeholder="username"
+                placeholderTextColor={theme.colors.textSecondary}
+                autoCapitalize="none"
+                maxLength={30}
+                editable={!usernameLocked}
+              />
+            </View>
+            {usernameLocked && usernameCooldownUntil ? (
+              <Text style={[styles.usernameHintText, { color: '#F59E0B' }]}>
+                You can next change your username on {usernameCooldownUntil.toLocaleDateString()}.
+              </Text>
+            ) : usernameReserved ? (
+              <Text style={[styles.usernameHintText, { color: '#EF4444' }]}>This username is reserved.</Text>
+            ) : checkingUsername ? (
+              <Text style={[styles.usernameHintText, { color: theme.colors.textSecondary }]}>Checking...</Text>
+            ) : usernameAvailable === true ? (
+              <Text style={[styles.usernameHintText, { color: '#10B981' }]}>Available</Text>
+            ) : usernameAvailable === false ? (
+              <Text style={[styles.usernameHintText, { color: '#EF4444' }]}>Already taken</Text>
+            ) : (editingProfile.username?.length ?? 0) > 0 && (editingProfile.username?.length ?? 0) < 3 ? (
+              <Text style={[styles.usernameHintText, { color: theme.colors.textSecondary }]}>Minimum 3 characters</Text>
+            ) : null}
+
+            <Text style={[styles.editBasicInfoLabel, { color: theme.colors.textSecondary, marginTop: 14 }]}>Professional Headline</Text>
+            <TextInput
+              style={[styles.editBasicInfoInput, { color: theme.colors.text, borderColor: theme.colors.border }]}
+              value={editingProfile.professional_headline}
+              onChangeText={(text) => setEditingProfile(prev => ({ ...prev, professional_headline: text }))}
+              placeholder="e.g., Music Producer"
+              placeholderTextColor={theme.colors.textSecondary}
+              maxLength={120}
+            />
+
+            <Text style={[styles.editBasicInfoLabel, { color: theme.colors.textSecondary, marginTop: 14 }]}>Bio</Text>
+            <TextInput
+              style={[styles.editBasicInfoInput, styles.bioInputOverlay, { color: theme.colors.text, borderColor: theme.colors.border }]}
+              value={editingProfile.bio}
+              onChangeText={(text) => setEditingProfile(prev => ({ ...prev, bio: text }))}
+              placeholder="Bio"
+              placeholderTextColor={theme.colors.textSecondary}
+              multiline
+              numberOfLines={3}
+            />
+
+            <Text style={[styles.editBasicInfoLabel, { color: theme.colors.textSecondary, marginTop: 14 }]}>Location</Text>
+            <TextInput
+              style={[styles.editBasicInfoInput, { color: theme.colors.text, borderColor: theme.colors.border }]}
+              value={editingProfile.location}
+              onChangeText={(text) => setEditingProfile(prev => ({ ...prev, location: text }))}
+              placeholder="e.g., Lagos, Nigeria"
+              placeholderTextColor={theme.colors.textSecondary}
+            />
+
+            <Text style={[styles.editBasicInfoLabel, { color: theme.colors.textSecondary, marginTop: 14 }]}>First Name (optional)</Text>
             <TextInput
               style={[styles.editBasicInfoInput, { color: theme.colors.text, borderColor: theme.colors.border }]}
               value={editingProfile.first_name ?? ''}
@@ -3404,18 +3410,6 @@ const styles = StyleSheet.create({
     textShadowColor: 'rgba(0, 0, 0, 0.75)',
     textShadowOffset: { width: 0, height: 1 },
     textShadowRadius: 3,
-  },
-  editInputOverlay: {
-    width: '100%',
-    borderRadius: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    marginBottom: 8,
-    ...Typography.body,
-    fontSize: 16,
-    lineHeight: 22,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.3)',
   },
   editBasicInfoSection: {
     marginHorizontal: 16,
