@@ -110,44 +110,6 @@ export const LiveTippingService = {
   },
 
   /**
-   * Process a complete live tip (create payment intent + confirm)
-   * For now, we'll use a simplified flow without actual Stripe processing
-   */
-  async sendLiveTip(params: LiveTipParams): Promise<any> {
-    try {
-      const { data: { session } } = await supabase.auth.getSession();
-      const user = session?.user;
-
-      if (!user) {
-        throw new Error('User not authenticated');
-      }
-
-      // For MVP: Skip Stripe payment processing and directly record tip
-      // TODO: Integrate with Stripe when payment processing is ready
-      console.log('💰 Processing live tip (MVP - no payment):', params);
-
-      const result = await dbHelpers.sendLiveTip(
-        params.sessionId,
-        user.id,
-        params.creatorId,
-        params.amount,
-        params.message,
-        params.stripePaymentIntentId
-      );
-
-      if (!result.success) {
-        throw new Error('Failed to send tip');
-      }
-
-      console.log('✅ Live tip sent successfully');
-      return result.data;
-    } catch (error) {
-      console.error('❌ Error sending live tip:', error);
-      throw error;
-    }
-  },
-
-  /**
    * Get tip statistics for a session
    */
   async getSessionTipStats(sessionId: string): Promise<{

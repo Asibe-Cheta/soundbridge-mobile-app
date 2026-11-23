@@ -16,6 +16,11 @@ export interface CreateTipRequest {
    * Backend validates it belongs to the creator and is currently active; if not, it silently
    * tips without the live-stream tag rather than failing, so safe to always include while live. */
   liveStreamId?: string;
+  /** Live audio session (LiveTippingModal) this tip was sent during — only set for
+   * live-session tips, left off for ordinary profile/track tips. The server now records
+   * the live_session_tips row itself once payment is verified; the client no longer
+   * inserts it directly (RLS blocks that write). */
+  sessionId?: string;
 }
 
 export interface CreateTipResponse {

@@ -29,7 +29,6 @@ import { dbHelpers, supabase } from '../lib/supabase';
 import { agoraService } from '../services/AgoraService';
 import { generateAgoraTokenWithRetry } from '../services/AgoraTokenService';
 import { LiveSession, LiveSessionComment, LiveSessionParticipant, LiveSessionTip } from '../types/liveSession';
-import { LiveTippingService } from '../services/LiveTippingService';
 import LiveTippingModal from '../components/live-sessions/LiveTippingModal';
 import TipNotificationItem from '../components/live-sessions/TipNotificationItem';
 import EnhancedParticipantsGrid from '../components/live-sessions/EnhancedParticipantsGrid';
@@ -408,25 +407,13 @@ export default function LiveSessionRoomScreen({ navigation, route }: LiveSession
   };
 
   const handleSendTip = async (amount: number, message?: string, paymentIntentId?: string) => {
-    if (!session?.creator_id) {
-      Alert.alert('Error', 'Creator information not available');
-      return;
-    }
-
-    try {
-      await LiveTippingService.sendLiveTip({
-        sessionId,
-        creatorId: session.creator_id,
-        amount,
-        message,
-        stripePaymentIntentId: paymentIntentId,
-      });
-      
-      console.log('✅ Tip sent successfully');
-    } catch (error) {
-      console.error('❌ Error sending tip:', error);
-      throw error; // Let modal handle the error
-    }
+    // live_session_tips is no longer writable from the client (RLS) — the
+    // server records this tip itself once the payment LiveTippingModal just
+    // confirmed is verified (webhook for card, immediately for Gift Bundle).
+    // The existing subscribeToSessionTips realtime subscription above picks
+    // up that row and updates the ticker/totals automatically; there's
+    // nothing left for this handler to write.
+    console.log('✅ Tip payment confirmed — server will record it', { amount, paymentIntentId });
   };
 
   const handleRemoveTipNotification = (tip: LiveSessionTip) => {

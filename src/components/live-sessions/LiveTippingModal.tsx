@@ -155,6 +155,7 @@ export default function LiveTippingModal({
         isAnonymous: false,
         userTier,
         paymentMethod: 'card',
+        sessionId,
       });
 
       if (!createResponse?.success || !createResponse.clientSecret) {

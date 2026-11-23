@@ -11,8 +11,16 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { supabase } from '../lib/supabase';
+import { apiFetch } from '../lib/apiClient';
 import { formatBytes } from '../services/StorageQuotaService';
 import { useAuth } from '../contexts/AuthContext';
+
+type ClearGracePeriodResponse = {
+  success: boolean;
+  public_storage_bytes?: number;
+  limit_bytes?: number;
+  error?: string;
+};
 
 interface Track {
   id: string;
@@ -143,17 +151,26 @@ export const SelectPublicTracksScreen: React.FC = () => {
 
       if (makePublicError) throw makePublicError;
 
-      // Clear grace period fields
-      const { error: updateProfileError } = await supabase
-        .from('profiles')
-        .update({
-          grace_period_ends: null,
-          downgraded_at: null,
-          storage_at_downgrade: null,
-        })
-        .eq('id', session?.user?.id);
-
-      if (updateProfileError) throw updateProfileError;
+      // Clear grace period fields — server-verified: the route re-derives
+      // public storage from the user's current tracks itself and refuses
+      // (400) if still over quota, rather than trusting what the client
+      // just selected. profiles.grace_period_ends/downgraded_at/
+      // storage_at_downgrade are no longer writable from the client (RLS).
+      try {
+        await apiFetch<ClearGracePeriodResponse>('/api/user/storage/clear-grace-period', {
+          method: 'POST',
+          session,
+        });
+      } catch (err: any) {
+        if (err?.status === 400) {
+          Alert.alert(
+            'Still Over Storage Limit',
+            err.message || 'Your public tracks still exceed the free plan storage limit.'
+          );
+          return;
+        }
+        throw err;
+      }
 
       Alert.alert(
         'Selection Saved',
