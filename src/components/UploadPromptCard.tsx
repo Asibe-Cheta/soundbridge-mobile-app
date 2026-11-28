@@ -4,7 +4,14 @@ import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import { useTheme } from '../contexts/ThemeContext';
 
-export default function UploadPromptCard() {
+interface UploadPromptCardProps {
+  /** Overrides the default "Upload your music/pod" heading — e.g. ProfileScreen's
+   * zero-uploads prompt uses "Add your first track"/"Add your first episode". */
+  label?: string;
+  accessibilityLabel?: string;
+}
+
+export default function UploadPromptCard({ label, accessibilityLabel }: UploadPromptCardProps = {}) {
   const { theme } = useTheme();
   const navigation = useNavigation();
 
@@ -14,7 +21,7 @@ export default function UploadPromptCard() {
       onPress={() => navigation.navigate('Upload' as never)}
       activeOpacity={0.7}
       accessibilityRole="button"
-      accessibilityLabel="Upload your music or podcast"
+      accessibilityLabel={accessibilityLabel || 'Upload your music or podcast'}
     >
       <View style={styles.left}>
         <Ionicons
@@ -24,7 +31,7 @@ export default function UploadPromptCard() {
           style={styles.icon}
         />
         <Text style={[styles.heading, { color: theme.colors.text }]}>
-          Upload your music/pod
+          {label || 'Upload your music/pod'}
         </Text>
       </View>
       <Ionicons name="chevron-forward" size={20} color={theme.colors.primary} />

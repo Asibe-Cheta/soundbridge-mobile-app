@@ -26,6 +26,8 @@ import { Ionicons } from '@expo/vector-icons';
 import VerifiedBadge from '../components/VerifiedBadge';
 import { walkthroughable, useCopilot } from 'react-native-copilot';
 import { useAuth } from '../contexts/AuthContext';
+import UploadPromptCard from '../components/UploadPromptCard';
+import { isEligibleForUploadNudge, uploadNudgeContentWord } from '../utils/uploadNudgeEligibility';
 
 // Create walkthroughable component for tour
 const WalkthroughableTouchable = walkthroughable(TouchableOpacity);
@@ -106,6 +108,7 @@ interface UserProfile {
   tracks_count: number;
   role: string;
   is_creator?: boolean;
+  onboarding_user_type?: string | null;
   collaboration_enabled?: boolean;
   is_verified: boolean;
   early_adopter?: boolean;
@@ -822,6 +825,7 @@ export default function ProfileScreen() {
           tracks_count: tracksCount,
           role: profileData.role || '',
           is_creator: profileData.is_creator || false,
+          onboarding_user_type: profileData.onboarding_user_type ?? null,
           is_verified: profileData.is_verified || false,
           early_adopter: profileData.early_adopter || false,
           rating_avg: profileData.rating_avg ?? null,
@@ -1751,6 +1755,20 @@ export default function ProfileScreen() {
 
   const renderOverviewTab = () => (
     <View style={styles.tabContent}>
+
+      {/* Zero-uploads prompt — eligible creators (musicians/podcasters, see
+          uploadNudgeEligibility.ts) with no tracks yet. Reuses UploadPromptCard
+          (the generic Discover-tab version) with copy specific to this spot. */}
+      {isEligibleForUploadNudge(userProfile) && (profile?.tracks_count ?? 0) === 0 && (
+        <View style={[styles.section, { marginTop: 8 }]}>
+          <View style={[styles.groupedCard, { backgroundColor: theme.colors.card }]}>
+            <UploadPromptCard
+              label={`Add your first ${uploadNudgeContentWord(userProfile)}`}
+              accessibilityLabel={`Add your first ${uploadNudgeContentWord(userProfile)}`}
+            />
+          </View>
+        </View>
+      )}
 
       {/* Supporter status card — Audio Lover only, when opted in and has activity */}
       {profile?.role === 'listener' && fanEngagementOptIn && fanEngagementStats && fanEngagementStats.tipCount > 0 && (

@@ -108,7 +108,8 @@ type OnboardingStep =
   | 'notificationPermission'
   | 'tierSelection'
   | 'payment'
-  | 'firstPost';
+  | 'firstPost'
+  | 'uploadPrompt';
 
 // Event Type interface
 interface EventType {
@@ -219,7 +220,7 @@ export default function OnboardingScreen() {
   };
 
   const getStepIndicatorText = (step: OnboardingStep, type: UserType): string => {
-    if (step === 'welcome' || step === 'welcomeConfirmation' || step === 'firstPost') return '';
+    if (step === 'welcome' || step === 'welcomeConfirmation' || step === 'firstPost' || step === 'uploadPrompt') return '';
     
     const totalSteps = getPathTotalSteps(type);
     const currentStepNum = getCurrentStepNumber(step, type);
@@ -775,6 +776,63 @@ export default function OnboardingScreen() {
     }
   };
 
+  // Marks onboarding complete and resolves the post-onboarding welcome gate.
+  // Extracted so both the direct path (non-creator paths, straight after
+  // firstPost) and the deferred path (after the upload-prompt step, below)
+  // call the exact same completion logic.
+  const finishOnboarding = async () => {
+    const onboardingResult = await communityEntryService.completeOnboarding(user?.id ?? '');
+    await communityEntryService.prepareWelcomeGateAfterOnboarding(
+      refreshUser,
+      onboardingResult,
+      setPendingCommunityWelcome,
+    );
+  };
+
+  const [uploadPromptBusy, setUploadPromptBusy] = useState(false);
+
+  // "Upload now" — stash the same flag an upload-nudge notification uses for
+  // its logged-out case (App.tsx's pendingUploadNudgeDeepLink resume effect),
+  // then finish onboarding exactly like Skip. Once needsOnboarding flips to
+  // false and the Tab navigator mounts, that effect picks the flag up and
+  // navigates to 'Upload' on its own — this screen is gone by then.
+  const handleUploadPromptUploadNow = async () => {
+    if (uploadPromptBusy) return;
+    setUploadPromptBusy(true);
+    try {
+      await AsyncStorage.setItem('pendingUploadNudgeDeepLink', '1').catch(() => {});
+      await finishOnboarding();
+    } catch (error) {
+      console.error('❌ Error finishing onboarding from upload prompt:', error);
+    } finally {
+      setUploadPromptBusy(false);
+    }
+  };
+
+  // "Skip for now" — must never block onboarding. Records the skip (best
+  // effort, non-blocking) purely for later analysis of how often this step
+  // is declined; failure to record it is never a reason to hold the user up.
+  const handleUploadPromptSkip = async () => {
+    if (uploadPromptBusy) return;
+    setUploadPromptBusy(true);
+    try {
+      if (user?.id) {
+        supabase
+          .from('profiles')
+          .update({ upload_nudge_onboarding_skipped_at: new Date().toISOString() })
+          .eq('id', user.id)
+          .then(({ error }) => {
+            if (error) console.warn('⚠️ Could not record upload-prompt skip (non-critical):', error.message);
+          });
+      }
+      await finishOnboarding();
+    } catch (error) {
+      console.error('❌ Error finishing onboarding from upload prompt skip:', error);
+    } finally {
+      setUploadPromptBusy(false);
+    }
+  };
+
   // Publish first post + complete onboarding
   const handlePublishFirstPost = async () => {
     if (publishingPost) return;
@@ -856,12 +914,16 @@ export default function OnboardingScreen() {
         console.warn('⚠️ First post publish failed (non-critical):', postError);
       }
 
-      const onboardingResult = await communityEntryService.completeOnboarding(user?.id ?? '');
-      await communityEntryService.prepareWelcomeGateAfterOnboarding(
-        refreshUser,
-        onboardingResult,
-        setPendingCommunityWelcome,
-      );
+      // Music/podcast creators get one more, fully optional step first — see
+      // renderUploadPrompt. Onboarding itself isn't marked complete until
+      // they act on (or skip) that step, exactly mirroring this same
+      // publish-then-complete order for everyone else; it's deferred, never
+      // blocked, since Skip always finishes it immediately.
+      if (userType === 'music_creator' || userType === 'podcast_creator') {
+        animateStepTransition('uploadPrompt');
+      } else {
+        await finishOnboarding();
+      }
     } catch (error) {
       console.error('❌ Error publishing first post:', error);
       Alert.alert('Error', 'Something went wrong. Please try again.');
@@ -6093,6 +6155,74 @@ export default function OnboardingScreen() {
   );
 
   // ============================================================
+  // UPLOAD PROMPT STEP — music_creator / podcast_creator only, optional,
+  // always skippable. Shown after firstPost, before onboarding is marked
+  // complete (see handlePublishFirstPost / finishOnboarding above).
+  // ============================================================
+
+  const renderUploadPrompt = () => {
+    const contentWord = userType === 'podcast_creator' ? 'episode' : 'track';
+    return (
+      <View style={styles.stepContainer}>
+        <ImageBackground
+          source={require('../../assets/images/logos/bg01.jpg')}
+          style={StyleSheet.absoluteFill}
+          resizeMode="cover"
+        >
+          <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0, 0, 0, 0.75)' }]} />
+        </ImageBackground>
+        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1 }}>
+          <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+            <Animated.View style={[styles.headerContainer, { opacity: fadeAnim, transform: [{ translateY: slideAnim }, { scale: scaleAnim }] }]}>
+              <Text style={[styles.stepTitle, { color: theme.colors.text }]}>
+                Upload your first {contentWord}
+              </Text>
+              <Text style={[styles.stepSubtitle, { color: theme.colors.textSecondary }]}>
+                {contentWord === 'episode'
+                  ? 'Your profile is ready. Add an episode now so listeners can find you, or do it later from the Upload tab.'
+                  : 'Your profile is ready. Add a track now so people can hear you, or do it later from the Upload tab.'}
+              </Text>
+            </Animated.View>
+
+            <Animated.View style={[{ opacity: fadeAnim, transform: [{ translateY: slideAnim }] }]}>
+              <TouchableOpacity
+                style={styles.modernButtonContainer}
+                onPress={handleUploadPromptUploadNow}
+                disabled={uploadPromptBusy}
+              >
+                <LinearGradient
+                  colors={['#10B981', '#059669', '#047857']}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 0 }}
+                  style={styles.modernButtonGradient}
+                >
+                  {uploadPromptBusy ? (
+                    <ActivityIndicator color="#FFFFFF" />
+                  ) : (
+                    <Text style={styles.modernButtonText}>Upload now</Text>
+                  )}
+                </LinearGradient>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={{ paddingVertical: 16, alignItems: 'center' }}
+                onPress={handleUploadPromptSkip}
+                disabled={uploadPromptBusy}
+                accessibilityRole="button"
+                accessibilityLabel="Skip, I will upload later"
+              >
+                <Text style={{ color: theme.colors.textSecondary, fontSize: 15, fontWeight: '600' }}>
+                  Skip for now
+                </Text>
+              </TouchableOpacity>
+            </Animated.View>
+          </ScrollView>
+        </KeyboardAvoidingView>
+      </View>
+    );
+  };
+
+  // ============================================================
   // NOTIFICATION PERMISSION STEP
   // ============================================================
 
@@ -6865,7 +6995,7 @@ export default function OnboardingScreen() {
       <StatusBar barStyle={theme.isDark ? "light-content" : "dark-content"} backgroundColor={theme.colors.background} />
       
       {/* Progress indicator - Circular Dots */}
-      {currentStep !== 'welcome' && currentStep !== 'welcomeConfirmation' && currentStep !== 'firstPost' && (
+      {currentStep !== 'welcome' && currentStep !== 'welcomeConfirmation' && currentStep !== 'firstPost' && currentStep !== 'uploadPrompt' && (
         <View style={styles.progressContainer}>
           <View style={styles.progressDotsContainer}>
             {Array.from({ length: getPathTotalSteps(userType) }).map((_, index) => {
@@ -6941,6 +7071,7 @@ export default function OnboardingScreen() {
       {currentStep === 'tierSelection' && renderTierSelection()}
       {currentStep === 'payment' && renderPayment()}
       {currentStep === 'firstPost' && renderFirstPost()}
+      {currentStep === 'uploadPrompt' && renderUploadPrompt()}
       {currentStep === 'welcomeConfirmation' && renderWelcomeConfirmation()}
       </SafeAreaView>
   );

@@ -918,6 +918,20 @@ function AppNavigator() {
     }).catch(() => {});
   }, [user, needsOnboarding]);
 
+  // Resume an upload-nudge notification tap that arrived while logged out, or
+  // the "Upload now" button on OnboardingScreen's skippable upload-prompt
+  // step (same key, set right before completing onboarding there) — either
+  // way 'Upload' takes no params, same shape as pendingVoteDeepLink above.
+  React.useEffect(() => {
+    if (!user || needsOnboarding || !navigationRef.current) return;
+    AsyncStorage.getItem('pendingUploadNudgeDeepLink').then(flag => {
+      if (flag === '1' && navigationRef.current) {
+        navigationRef.current.navigate('Upload' as never);
+        AsyncStorage.removeItem('pendingUploadNudgeDeepLink').catch(() => {});
+      }
+    }).catch(() => {});
+  }, [user, needsOnboarding]);
+
   // Resume an event notification tap that arrived while the user was logged
   // out (cold start, or a live tap before the navigation callback was wired
   // up) — same pendingVoteDeepLink pattern as above.
@@ -1244,6 +1258,12 @@ function AppNavigator() {
         }
         break;
       }
+
+      // Upload nudge — creator has zero (or stale) uploads. 'Upload' is a Tab.Screen
+      // with no params, same as 'Vote', so navigation here is just the tab name.
+      case 'upload_nudge':
+        navigationRef.current.navigate('Upload' as never);
+        break;
 
       default: {
         // Safe default: still open the event if the payload carries an id,

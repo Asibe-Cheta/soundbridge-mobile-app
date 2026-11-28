@@ -76,7 +76,8 @@ export type NotificationType =
   | 'live_stream_ending_soon' // 2h45m warning, creator-facing
   | 'live_stream_disconnected' // creator's stream dropped, tell them to reconnect
   | 'live_stream_ended'       // creator-facing summary: duration + tips
-  | 'campaign';               // one-off marketing campaign push (e.g. IG Live promo)
+  | 'campaign'                // one-off marketing campaign push (e.g. IG Live promo)
+  | 'upload_nudge';           // creator has zero (or stale) uploads — nudge to the Upload tab
 
 export interface NotificationData {
   type: NotificationType;
@@ -1242,6 +1243,8 @@ class NotificationService {
           deepLinkUrl = `soundbridge://wallet`;
         } else if (data.type === 'campaign' && (data.campaignId || data.entityId)) {
           deepLinkUrl = `soundbridge://campaigns/${data.campaignId || data.entityId}`;
+        } else if (data.type === 'upload_nudge') {
+          deepLinkUrl = `soundbridge://upload`;
         } else if (data.type && data.entityId) {
           deepLinkUrl = this.generateDeepLink(data.type, data.entityId);
         } else if (data.eventId) {
@@ -1273,6 +1276,15 @@ class NotificationService {
       // onReady.
       if (data.eventId) {
         await AsyncStorage.setItem('pendingEventDeepLink', String(data.eventId));
+      }
+      // 'Upload' takes no params (same as 'Vote'), so a bare flag is enough —
+      // see pendingVoteDeepLink in App.tsx for the identical pattern. The
+      // resume effect fires once the user is authenticated, whether that's
+      // because they just logged in after this tap, or because they were
+      // mid-onboarding and the "Upload now" button on the upload-prompt step
+      // sets this same key before completing onboarding.
+      if (data.type === 'upload_nudge') {
+        await AsyncStorage.setItem('pendingUploadNudgeDeepLink', '1');
       }
 
       // PRIORITY 2: Try to open deep link via URL scheme
