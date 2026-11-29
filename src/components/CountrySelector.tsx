@@ -22,9 +22,14 @@ interface Country {
 interface CountrySelectorProps {
   value: string;
   onChange: (country: string) => void;
+  // True when this selector sits directly on a fixed dark photo background
+  // (onboarding) rather than a normal themed screen — forces a visible,
+  // non-theme-adaptive trigger style instead of near-transparent surface
+  // colors that disappear against the photo in light mode.
+  onDarkOverlay?: boolean;
 }
 
-const CountrySelector: React.FC<CountrySelectorProps> = ({ value, onChange }) => {
+const CountrySelector: React.FC<CountrySelectorProps> = ({ value, onChange, onDarkOverlay }) => {
   const { theme } = useTheme();
   const [isOpen, setIsOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
@@ -174,16 +179,19 @@ const CountrySelector: React.FC<CountrySelectorProps> = ({ value, onChange }) =>
     <View>
       {/* Trigger Button */}
       <TouchableOpacity
-        style={[styles.triggerButton, { 
+        style={[styles.triggerButton, onDarkOverlay ? {
+          backgroundColor: 'rgba(255, 255, 255, 0.12)',
+          borderColor: 'rgba(255, 255, 255, 0.25)',
+        } : {
           backgroundColor: theme.isDark ? 'rgba(255, 255, 255, 0.05)' : 'rgba(0, 0, 0, 0.02)',
           borderColor: theme.isDark ? 'rgba(255, 255, 255, 0.1)' : 'rgba(0, 0, 0, 0.05)'
         }]}
         onPress={() => setIsOpen(true)}
       >
-        <Text style={[styles.triggerText, { color: theme.colors.text }]}>
+        <Text style={[styles.triggerText, { color: onDarkOverlay ? '#FFFFFF' : theme.colors.text }]}>
           {selectedCountry ? selectedCountry.name : 'Select your country'}
         </Text>
-        <Ionicons name="chevron-down" size={20} color={theme.colors.textSecondary} />
+        <Ionicons name="chevron-down" size={20} color={onDarkOverlay ? 'rgba(255,255,255,0.65)' : theme.colors.textSecondary} />
       </TouchableOpacity>
 
       {/* Modal with Search */}

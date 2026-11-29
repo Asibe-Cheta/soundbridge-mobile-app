@@ -122,6 +122,16 @@ interface EventType {
   sort_order: number;
 }
 
+// Most onboarding steps render on a fixed dark photo (bg01.jpg) + dark
+// overlay background that never changes with the app theme. Text placed
+// directly on that overlay (not inside its own opaque card) must use these
+// hardcoded colors instead of theme.colors.text/textSecondary — the
+// theme-adaptive colors go dark in light mode and disappear against the
+// photo. Matches the pattern already used on the notification-permission step.
+const ON_PHOTO_TEXT = '#FFFFFF';
+const ON_PHOTO_TEXT_SECONDARY = 'rgba(255,255,255,0.65)';
+const ON_PHOTO_TEXT_HINT = 'rgba(255,255,255,0.5)';
+
 export default function OnboardingScreen() {
   const { user, userProfile, updateUserProfile, completeOnboarding, refreshUser, setPendingCommunityWelcome } = useAuth();
   const { theme } = useTheme();
@@ -2160,7 +2170,7 @@ export default function OnboardingScreen() {
         </ImageBackground>
         <View style={styles.headerWithBack}>
           <OnboardingBackButton style={styles.backButton} onPress={handleBack} />
-          <Text style={[styles.headerStepText, { color: theme.colors.textSecondary }]}>
+          <Text style={[styles.headerStepText, { color: ON_PHOTO_TEXT_SECONDARY }]}>
             {getStepIndicatorText('userType', userType || 'music_creator')}
           </Text>
           <View style={styles.backButtonPlaceholder} />
@@ -2355,7 +2365,7 @@ export default function OnboardingScreen() {
       </ImageBackground>
       <View style={styles.headerWithBack}>
         <OnboardingBackButton style={styles.backButton} onPress={handleBack} />
-        <Text style={[styles.headerStepText, { color: theme.colors.textSecondary }]}>
+        <Text style={[styles.headerStepText, { color: ON_PHOTO_TEXT_SECONDARY }]}>
           {getStepIndicatorText(currentStep, userType || 'music_creator')}
         </Text>
         <View style={styles.backButtonPlaceholder} />
@@ -2376,7 +2386,7 @@ export default function OnboardingScreen() {
               }
             ]}
           >
-            <Text style={[styles.stepTitle, { color: theme.colors.text }]}>
+            <Text style={[styles.stepTitle, { color: ON_PHOTO_TEXT }]}>
               Let's set up your profile
             </Text>
           </Animated.View>
@@ -2391,7 +2401,7 @@ export default function OnboardingScreen() {
             ]}
           >
             <View style={styles.inputGroup}>
-              <Text style={[styles.inputLabel, { color: theme.colors.text }]}>Display Name</Text>
+              <Text style={[styles.inputLabel, { color: ON_PHOTO_TEXT }]}>Display Name</Text>
               <TextInput
                 style={[styles.textInput, {
                   backgroundColor: theme.colors.surface,
@@ -2406,9 +2416,9 @@ export default function OnboardingScreen() {
             </View>
 
             <View style={styles.inputGroup}>
-              <Text style={[styles.inputLabel, { color: theme.colors.text }]}>Username</Text>
+              <Text style={[styles.inputLabel, { color: ON_PHOTO_TEXT }]}>Username</Text>
               <View style={styles.usernameContainer}>
-                <Text style={[styles.usernamePrefix, { color: theme.colors.textSecondary }]}>@</Text>
+                <Text style={[styles.usernamePrefix, { color: ON_PHOTO_TEXT_SECONDARY }]}>@</Text>
                 <TextInput
                   style={[styles.textInput, styles.usernameInput, {
                     backgroundColor: theme.colors.surface,
@@ -2423,7 +2433,7 @@ export default function OnboardingScreen() {
                 />
               </View>
               {checkingUsername ? (
-                <Text style={[styles.usernameStatus, { color: theme.colors.textSecondary }]}>
+                <Text style={[styles.usernameStatus, { color: ON_PHOTO_TEXT_SECONDARY }]}>
                   Checking...
                 </Text>
               ) : usernameAvailable === true ? (
@@ -2435,17 +2445,17 @@ export default function OnboardingScreen() {
                   ✗ Already taken
                 </Text>
               ) : username.length > 0 && username.length < 3 ? (
-                <Text style={[styles.usernameStatus, { color: theme.colors.textSecondary }]}>
+                <Text style={[styles.usernameStatus, { color: ON_PHOTO_TEXT_SECONDARY }]}>
                   Minimum 3 characters
                 </Text>
               ) : null}
             </View>
 
             <View style={styles.inputGroup}>
-              <Text style={[styles.inputLabel, { color: theme.colors.text }]}>
+              <Text style={[styles.inputLabel, { color: ON_PHOTO_TEXT }]}>
                 What genres do you work with?
               </Text>
-              <Text style={[styles.inputHint, { color: theme.colors.textSecondary }]}>
+              <Text style={[styles.inputHint, { color: ON_PHOTO_TEXT_HINT }]}>
                 (Select 3-5 genres)
               </Text>
               {loadingGenres ? (
@@ -2480,19 +2490,20 @@ export default function OnboardingScreen() {
                 </View>
               )}
               {selectedGenres.length > 0 && (
-                <Text style={[styles.selectedGenresText, { color: theme.colors.textSecondary }]}>
+                <Text style={[styles.selectedGenresText, { color: ON_PHOTO_TEXT_SECONDARY }]}>
                   Selected: {selectedGenres.map(id => availableGenres.find(g => g.id === id)?.name).filter(Boolean).join(', ')}
                 </Text>
               )}
             </View>
 
             <View style={styles.inputGroup}>
-              <Text style={[styles.inputLabel, { color: theme.colors.text }]}>
+              <Text style={[styles.inputLabel, { color: ON_PHOTO_TEXT }]}>
                 Your Location (Optional)
               </Text>
               <CountrySelector
                 value={country}
                 onChange={setCountry}
+                onDarkOverlay
               />
               <TextInput
                 style={[styles.textInput, {
@@ -2554,7 +2565,7 @@ export default function OnboardingScreen() {
       </ImageBackground>
       <View style={styles.headerWithBack}>
         <OnboardingBackButton style={styles.backButton} onPress={handleBack} />
-        <Text style={[styles.headerStepText, { color: theme.colors.textSecondary }]}>
+        <Text style={[styles.headerStepText, { color: ON_PHOTO_TEXT_SECONDARY }]}>
           {getStepIndicatorText(currentStep, userType)}
         </Text>
         <View style={styles.backButtonPlaceholder} />
@@ -2575,7 +2586,7 @@ export default function OnboardingScreen() {
               }
             ]}
           >
-            <Text style={[styles.stepTitle, { color: theme.colors.text }]}>
+            <Text style={[styles.stepTitle, { color: ON_PHOTO_TEXT }]}>
               Let's set up your profile
             </Text>
           </Animated.View>
@@ -2602,12 +2613,12 @@ export default function OnboardingScreen() {
                 <Ionicons name="add" size={16} color="#FFFFFF" />
               </View>
             </TouchableOpacity>
-            <Text style={[styles.avatarPickerLabel, { color: theme.colors.textSecondary }]}>
+            <Text style={[styles.avatarPickerLabel, { color: ON_PHOTO_TEXT_SECONDARY }]}>
               Add profile photo (optional)
             </Text>
 
             <View style={styles.inputGroup}>
-              <Text style={[styles.inputLabel, { color: theme.colors.text }]}>Display Name</Text>
+              <Text style={[styles.inputLabel, { color: ON_PHOTO_TEXT }]}>Display Name</Text>
               <TextInput
                 style={[styles.textInput, {
                   backgroundColor: theme.colors.surface,
@@ -2622,7 +2633,7 @@ export default function OnboardingScreen() {
             </View>
 
             <View style={styles.inputGroup}>
-              <Text style={[styles.inputLabel, { color: theme.colors.text }]}>First Name (optional)</Text>
+              <Text style={[styles.inputLabel, { color: ON_PHOTO_TEXT }]}>First Name (optional)</Text>
               <TextInput
                 style={[styles.textInput, {
                   backgroundColor: theme.colors.surface,
@@ -2637,7 +2648,7 @@ export default function OnboardingScreen() {
             </View>
 
             <View style={styles.inputGroup}>
-              <Text style={[styles.inputLabel, { color: theme.colors.text }]}>Last Name (optional)</Text>
+              <Text style={[styles.inputLabel, { color: ON_PHOTO_TEXT }]}>Last Name (optional)</Text>
               <TextInput
                 style={[styles.textInput, {
                   backgroundColor: theme.colors.surface,
@@ -2652,9 +2663,9 @@ export default function OnboardingScreen() {
             </View>
 
             <View style={styles.inputGroup}>
-              <Text style={[styles.inputLabel, { color: theme.colors.text }]}>Username</Text>
+              <Text style={[styles.inputLabel, { color: ON_PHOTO_TEXT }]}>Username</Text>
               <View style={styles.usernameContainer}>
-                <Text style={[styles.usernamePrefix, { color: theme.colors.textSecondary }]}>@</Text>
+                <Text style={[styles.usernamePrefix, { color: ON_PHOTO_TEXT_SECONDARY }]}>@</Text>
                 <TextInput
                   style={[styles.textInput, styles.usernameInput, {
                     backgroundColor: theme.colors.surface,
@@ -2669,7 +2680,7 @@ export default function OnboardingScreen() {
                 />
               </View>
               {checkingUsername ? (
-                <Text style={[styles.usernameStatus, { color: theme.colors.textSecondary }]}>
+                <Text style={[styles.usernameStatus, { color: ON_PHOTO_TEXT_SECONDARY }]}>
                   Checking...
                 </Text>
               ) : usernameAvailable === true ? (
@@ -2681,19 +2692,20 @@ export default function OnboardingScreen() {
                   ✗ Already taken
                 </Text>
               ) : username.length > 0 && username.length < 3 ? (
-                <Text style={[styles.usernameStatus, { color: theme.colors.textSecondary }]}>
+                <Text style={[styles.usernameStatus, { color: ON_PHOTO_TEXT_SECONDARY }]}>
                   Minimum 3 characters
                 </Text>
               ) : null}
             </View>
 
             <View style={styles.inputGroup}>
-              <Text style={[styles.inputLabel, { color: theme.colors.text }]}>
+              <Text style={[styles.inputLabel, { color: ON_PHOTO_TEXT }]}>
                 Your Location (Optional)
               </Text>
               <CountrySelector
                 value={country}
                 onChange={setCountry}
+                onDarkOverlay
               />
               <TextInput
                 style={[styles.textInput, {
@@ -2751,7 +2763,7 @@ export default function OnboardingScreen() {
       </ImageBackground>
         <View style={styles.headerWithBack}>
         <OnboardingBackButton style={styles.backButton} onPress={handleBack} />
-          <Text style={[styles.headerStepText, { color: theme.colors.textSecondary }]}>
+          <Text style={[styles.headerStepText, { color: ON_PHOTO_TEXT_SECONDARY }]}>
           {getStepIndicatorText(currentStep, userType)}
           </Text>
           <View style={styles.backButtonPlaceholder} />
@@ -2767,13 +2779,13 @@ export default function OnboardingScreen() {
               }
             ]}
           >
-        <Text style={[styles.stepTitle, { color: theme.colors.text }]}>
+        <Text style={[styles.stepTitle, { color: ON_PHOTO_TEXT }]}>
             What genres do you create?
         </Text>
-        <Text style={[styles.stepSubtitle, { color: theme.colors.textSecondary }]}>
+        <Text style={[styles.stepSubtitle, { color: ON_PHOTO_TEXT_SECONDARY }]}>
             Select the genres you work with so we can personalize your experience
           </Text>
-          <Text style={[styles.inputHint, { color: theme.colors.textSecondary, marginTop: 8 }]}>
+          <Text style={[styles.inputHint, { color: ON_PHOTO_TEXT_HINT, marginTop: 8 }]}>
             (Select 3-5 genres)
         </Text>
       </Animated.View>
@@ -2798,7 +2810,7 @@ export default function OnboardingScreen() {
           {loadingGenres ? (
             <View style={styles.loadingContainer}>
               <ActivityIndicator size="small" color={theme.colors.primary} />
-              <Text style={[styles.loadingText, { color: theme.colors.textSecondary }]}>
+              <Text style={[styles.loadingText, { color: ON_PHOTO_TEXT_SECONDARY }]}>
                 Loading genres...
         </Text>
             </View>
@@ -2873,7 +2885,7 @@ export default function OnboardingScreen() {
       </ImageBackground>
       <View style={styles.headerWithBack}>
         <OnboardingBackButton style={styles.backButton} onPress={handleBack} />
-        <Text style={[styles.headerStepText, { color: theme.colors.textSecondary }]}>
+        <Text style={[styles.headerStepText, { color: ON_PHOTO_TEXT_SECONDARY }]}>
           {getStepIndicatorText(currentStep, userType)}
         </Text>
         <View style={styles.backButtonPlaceholder} />
@@ -2889,13 +2901,13 @@ export default function OnboardingScreen() {
             }
           ]}
         >
-          <Text style={[styles.stepTitle, { color: theme.colors.text }]}>
+          <Text style={[styles.stepTitle, { color: ON_PHOTO_TEXT }]}>
             What's your role in music?
           </Text>
-          <Text style={[styles.stepSubtitle, { color: theme.colors.textSecondary }]}>
+          <Text style={[styles.stepSubtitle, { color: ON_PHOTO_TEXT_SECONDARY }]}>
             Help others find you based on what you do
           </Text>
-          <Text style={[styles.inputHint, { color: theme.colors.textSecondary, marginTop: 8 }]}>
+          <Text style={[styles.inputHint, { color: ON_PHOTO_TEXT_HINT, marginTop: 8 }]}>
             (Select all that apply)
           </Text>
         </Animated.View>
@@ -2986,7 +2998,7 @@ export default function OnboardingScreen() {
       </ImageBackground>
       <View style={styles.headerWithBack}>
         <OnboardingBackButton style={styles.backButton} onPress={handleBack} />
-        <Text style={[styles.headerStepText, { color: theme.colors.textSecondary }]}>
+        <Text style={[styles.headerStepText, { color: ON_PHOTO_TEXT_SECONDARY }]}>
           {getStepIndicatorText(currentStep, userType)}
         </Text>
         <View style={styles.backButtonPlaceholder} />
@@ -3002,13 +3014,13 @@ export default function OnboardingScreen() {
             }
           ]}
         >
-          <Text style={[styles.stepTitle, { color: theme.colors.text }]}>
+          <Text style={[styles.stepTitle, { color: ON_PHOTO_TEXT }]}>
             What events interest you?
           </Text>
-          <Text style={[styles.stepSubtitle, { color: theme.colors.textSecondary }]}>
+          <Text style={[styles.stepSubtitle, { color: ON_PHOTO_TEXT_SECONDARY }]}>
             We'll show you concerts, open mics, and workshops you'll love
           </Text>
-          <Text style={[styles.inputHint, { color: theme.colors.textSecondary, marginTop: 8 }]}>
+          <Text style={[styles.inputHint, { color: ON_PHOTO_TEXT_HINT, marginTop: 8 }]}>
             (Select at least 2)
           </Text>
         </Animated.View>
@@ -3033,7 +3045,7 @@ export default function OnboardingScreen() {
           {loadingEventTypes ? (
             <View style={styles.loadingContainer}>
               <ActivityIndicator size="small" color={theme.colors.primary} />
-              <Text style={[styles.loadingText, { color: theme.colors.textSecondary }]}>
+              <Text style={[styles.loadingText, { color: ON_PHOTO_TEXT_SECONDARY }]}>
                 Loading event types...
           </Text>
             </View>
@@ -3099,7 +3111,7 @@ export default function OnboardingScreen() {
               animateStepTransition('musicCreator_valueDemo');
             }}
         >
-          <Text style={[styles.skipButtonText, { color: theme.colors.textSecondary }]}>
+          <Text style={[styles.skipButtonText, { color: ON_PHOTO_TEXT_SECONDARY }]}>
               Skip for now
           </Text>
         </TouchableOpacity>
@@ -3120,7 +3132,7 @@ export default function OnboardingScreen() {
       </ImageBackground>
       <View style={styles.headerWithBack}>
         <OnboardingBackButton style={styles.backButton} onPress={handleBack} />
-        <Text style={[styles.headerStepText, { color: theme.colors.textSecondary }]}>
+        <Text style={[styles.headerStepText, { color: ON_PHOTO_TEXT_SECONDARY }]}>
           {getStepIndicatorText(currentStep, userType)}
         </Text>
         <View style={styles.backButtonPlaceholder} />
@@ -3136,7 +3148,7 @@ export default function OnboardingScreen() {
             }
           ]}
         >
-          <Text style={[styles.stepTitle, { color: theme.colors.text }]}>
+          <Text style={[styles.stepTitle, { color: ON_PHOTO_TEXT }]}>
             You're joining an amazing community of music creators
           </Text>
         </Animated.View>
@@ -3144,7 +3156,7 @@ export default function OnboardingScreen() {
         {loadingCreators ? (
           <View style={styles.loadingContainer}>
             <ActivityIndicator size="large" color={theme.colors.primary} />
-            <Text style={[styles.loadingText, { color: theme.colors.textSecondary }]}>
+            <Text style={[styles.loadingText, { color: ON_PHOTO_TEXT_SECONDARY }]}>
               Loading creators...
             </Text>
           </View>
@@ -3230,7 +3242,7 @@ export default function OnboardingScreen() {
             }
           ]}
         >
-          <Text style={[styles.ctaText, { color: theme.colors.text }]}>
+          <Text style={[styles.ctaText, { color: ON_PHOTO_TEXT }]}>
             Ready to showcase your music?
           </Text>
           <TouchableOpacity
@@ -3272,7 +3284,7 @@ export default function OnboardingScreen() {
       </ImageBackground>
       <View style={styles.headerWithBack}>
         <OnboardingBackButton style={styles.backButton} onPress={handleBack} />
-        <Text style={[styles.headerStepText, { color: theme.colors.textSecondary }]}>
+        <Text style={[styles.headerStepText, { color: ON_PHOTO_TEXT_SECONDARY }]}>
           {getStepIndicatorText(currentStep, userType)}
         </Text>
         <View style={styles.backButtonPlaceholder} />
@@ -3293,7 +3305,7 @@ export default function OnboardingScreen() {
               }
             ]}
           >
-            <Text style={[styles.stepTitle, { color: theme.colors.text }]}>
+            <Text style={[styles.stepTitle, { color: ON_PHOTO_TEXT }]}>
               Let's set up your profile
             </Text>
           </Animated.View>
@@ -3320,12 +3332,12 @@ export default function OnboardingScreen() {
                 <Ionicons name="add" size={16} color="#FFFFFF" />
               </View>
             </TouchableOpacity>
-            <Text style={[styles.avatarPickerLabel, { color: theme.colors.textSecondary }]}>
+            <Text style={[styles.avatarPickerLabel, { color: ON_PHOTO_TEXT_SECONDARY }]}>
               Add profile photo (optional)
             </Text>
 
             <View style={styles.inputGroup}>
-              <Text style={[styles.inputLabel, { color: theme.colors.text }]}>Display Name</Text>
+              <Text style={[styles.inputLabel, { color: ON_PHOTO_TEXT }]}>Display Name</Text>
               <TextInput
                 style={[styles.textInput, {
                   backgroundColor: theme.colors.surface,
@@ -3340,7 +3352,7 @@ export default function OnboardingScreen() {
             </View>
 
             <View style={styles.inputGroup}>
-              <Text style={[styles.inputLabel, { color: theme.colors.text }]}>First Name (optional)</Text>
+              <Text style={[styles.inputLabel, { color: ON_PHOTO_TEXT }]}>First Name (optional)</Text>
               <TextInput
                 style={[styles.textInput, {
                   backgroundColor: theme.colors.surface,
@@ -3355,7 +3367,7 @@ export default function OnboardingScreen() {
             </View>
 
             <View style={styles.inputGroup}>
-              <Text style={[styles.inputLabel, { color: theme.colors.text }]}>Last Name (optional)</Text>
+              <Text style={[styles.inputLabel, { color: ON_PHOTO_TEXT }]}>Last Name (optional)</Text>
               <TextInput
                 style={[styles.textInput, {
                   backgroundColor: theme.colors.surface,
@@ -3370,9 +3382,9 @@ export default function OnboardingScreen() {
             </View>
 
             <View style={styles.inputGroup}>
-              <Text style={[styles.inputLabel, { color: theme.colors.text }]}>Username</Text>
+              <Text style={[styles.inputLabel, { color: ON_PHOTO_TEXT }]}>Username</Text>
               <View style={styles.usernameContainer}>
-                <Text style={[styles.usernamePrefix, { color: theme.colors.textSecondary }]}>@</Text>
+                <Text style={[styles.usernamePrefix, { color: ON_PHOTO_TEXT_SECONDARY }]}>@</Text>
                 <TextInput
                   style={[styles.textInput, styles.usernameInput, {
                     backgroundColor: theme.colors.surface,
@@ -3387,7 +3399,7 @@ export default function OnboardingScreen() {
                 />
               </View>
               {checkingUsername ? (
-                <Text style={[styles.usernameStatus, { color: theme.colors.textSecondary }]}>
+                <Text style={[styles.usernameStatus, { color: ON_PHOTO_TEXT_SECONDARY }]}>
                   Checking...
                 </Text>
               ) : usernameAvailable === true ? (
@@ -3399,19 +3411,20 @@ export default function OnboardingScreen() {
                   ✗ Already taken
                 </Text>
               ) : username.length > 0 && username.length < 3 ? (
-                <Text style={[styles.usernameStatus, { color: theme.colors.textSecondary }]}>
+                <Text style={[styles.usernameStatus, { color: ON_PHOTO_TEXT_SECONDARY }]}>
                   Minimum 3 characters
                 </Text>
               ) : null}
             </View>
 
             <View style={styles.inputGroup}>
-              <Text style={[styles.inputLabel, { color: theme.colors.text }]}>
+              <Text style={[styles.inputLabel, { color: ON_PHOTO_TEXT }]}>
                 Your Location (Optional)
               </Text>
               <CountrySelector
                 value={country}
                 onChange={setCountry}
+                onDarkOverlay
               />
               <TextInput
                 style={[styles.textInput, {
@@ -3469,7 +3482,7 @@ export default function OnboardingScreen() {
       </ImageBackground>
       <View style={styles.headerWithBack}>
         <OnboardingBackButton style={styles.backButton} onPress={handleBack} />
-        <Text style={[styles.headerStepText, { color: theme.colors.textSecondary }]}>
+        <Text style={[styles.headerStepText, { color: ON_PHOTO_TEXT_SECONDARY }]}>
           {getStepIndicatorText(currentStep, userType)}
         </Text>
         <View style={styles.backButtonPlaceholder} />
@@ -3485,13 +3498,13 @@ export default function OnboardingScreen() {
             }
           ]}
         >
-          <Text style={[styles.stepTitle, { color: theme.colors.text }]}>
+          <Text style={[styles.stepTitle, { color: ON_PHOTO_TEXT }]}>
             What do you podcast about?
           </Text>
-          <Text style={[styles.stepSubtitle, { color: theme.colors.textSecondary }]}>
+          <Text style={[styles.stepSubtitle, { color: ON_PHOTO_TEXT_SECONDARY }]}>
             Select your podcast topics so we can connect you with the right audience
           </Text>
-          <Text style={[styles.inputHint, { color: theme.colors.textSecondary, marginTop: 8 }]}>
+          <Text style={[styles.inputHint, { color: ON_PHOTO_TEXT_HINT, marginTop: 8 }]}>
             (Select at least 2)
           </Text>
         </Animated.View>
@@ -3516,7 +3529,7 @@ export default function OnboardingScreen() {
           {loadingPodcastCategories ? (
             <View style={styles.loadingContainer}>
               <ActivityIndicator size="small" color={theme.colors.primary} />
-              <Text style={[styles.loadingText, { color: theme.colors.textSecondary }]}>
+              <Text style={[styles.loadingText, { color: ON_PHOTO_TEXT_SECONDARY }]}>
                 Loading categories...
               </Text>
             </View>
@@ -3591,7 +3604,7 @@ export default function OnboardingScreen() {
       </ImageBackground>
       <View style={styles.headerWithBack}>
         <OnboardingBackButton style={styles.backButton} onPress={handleBack} />
-        <Text style={[styles.headerStepText, { color: theme.colors.textSecondary }]}>
+        <Text style={[styles.headerStepText, { color: ON_PHOTO_TEXT_SECONDARY }]}>
           {getStepIndicatorText(currentStep, userType)}
         </Text>
         <View style={styles.backButtonPlaceholder} />
@@ -3607,13 +3620,13 @@ export default function OnboardingScreen() {
             }
           ]}
         >
-          <Text style={[styles.stepTitle, { color: theme.colors.text }]}>
+          <Text style={[styles.stepTitle, { color: ON_PHOTO_TEXT }]}>
             What's your role in podcasting?
           </Text>
-          <Text style={[styles.stepSubtitle, { color: theme.colors.textSecondary }]}>
+          <Text style={[styles.stepSubtitle, { color: ON_PHOTO_TEXT_SECONDARY }]}>
             Help others find you based on what you do
           </Text>
-          <Text style={[styles.inputHint, { color: theme.colors.textSecondary, marginTop: 8 }]}>
+          <Text style={[styles.inputHint, { color: ON_PHOTO_TEXT_HINT, marginTop: 8 }]}>
             (Select all that apply)
           </Text>
         </Animated.View>
@@ -3704,7 +3717,7 @@ export default function OnboardingScreen() {
       </ImageBackground>
       <View style={styles.headerWithBack}>
         <OnboardingBackButton style={styles.backButton} onPress={handleBack} />
-        <Text style={[styles.headerStepText, { color: theme.colors.textSecondary }]}>
+        <Text style={[styles.headerStepText, { color: ON_PHOTO_TEXT_SECONDARY }]}>
           {getStepIndicatorText(currentStep, userType)}
         </Text>
         <View style={styles.backButtonPlaceholder} />
@@ -3720,13 +3733,13 @@ export default function OnboardingScreen() {
             }
           ]}
         >
-          <Text style={[styles.stepTitle, { color: theme.colors.text }]}>
+          <Text style={[styles.stepTitle, { color: ON_PHOTO_TEXT }]}>
             What events interest you?
           </Text>
-          <Text style={[styles.stepSubtitle, { color: theme.colors.textSecondary }]}>
+          <Text style={[styles.stepSubtitle, { color: ON_PHOTO_TEXT_SECONDARY }]}>
             We'll show you podcasting events and networking opportunities
           </Text>
-          <Text style={[styles.inputHint, { color: theme.colors.textSecondary, marginTop: 8 }]}>
+          <Text style={[styles.inputHint, { color: ON_PHOTO_TEXT_HINT, marginTop: 8 }]}>
             (Select at least 2)
           </Text>
         </Animated.View>
@@ -3751,7 +3764,7 @@ export default function OnboardingScreen() {
           {loadingEventTypes ? (
             <View style={styles.loadingContainer}>
               <ActivityIndicator size="small" color={theme.colors.primary} />
-              <Text style={[styles.loadingText, { color: theme.colors.textSecondary }]}>
+              <Text style={[styles.loadingText, { color: ON_PHOTO_TEXT_SECONDARY }]}>
                 Loading event types...
               </Text>
             </View>
@@ -3817,7 +3830,7 @@ export default function OnboardingScreen() {
               animateStepTransition('podcastCreator_valueDemo');
             }}
           >
-            <Text style={[styles.skipButtonText, { color: theme.colors.textSecondary }]}>
+            <Text style={[styles.skipButtonText, { color: ON_PHOTO_TEXT_SECONDARY }]}>
               Skip for now
             </Text>
           </TouchableOpacity>
@@ -3838,7 +3851,7 @@ export default function OnboardingScreen() {
       </ImageBackground>
       <View style={styles.headerWithBack}>
         <OnboardingBackButton style={styles.backButton} onPress={handleBack} />
-        <Text style={[styles.headerStepText, { color: theme.colors.textSecondary }]}>
+        <Text style={[styles.headerStepText, { color: ON_PHOTO_TEXT_SECONDARY }]}>
           {getStepIndicatorText(currentStep, userType)}
         </Text>
         <View style={styles.backButtonPlaceholder} />
@@ -3854,7 +3867,7 @@ export default function OnboardingScreen() {
             }
           ]}
         >
-          <Text style={[styles.stepTitle, { color: theme.colors.text }]}>
+          <Text style={[styles.stepTitle, { color: ON_PHOTO_TEXT }]}>
             You're joining an amazing community of podcast creators
           </Text>
         </Animated.View>
@@ -3862,7 +3875,7 @@ export default function OnboardingScreen() {
         {loadingCreators ? (
           <View style={styles.loadingContainer}>
             <ActivityIndicator size="large" color={theme.colors.primary} />
-            <Text style={[styles.loadingText, { color: theme.colors.textSecondary }]}>
+            <Text style={[styles.loadingText, { color: ON_PHOTO_TEXT_SECONDARY }]}>
               Loading creators...
             </Text>
           </View>
@@ -3952,7 +3965,7 @@ export default function OnboardingScreen() {
             }
           ]}
         >
-          <Text style={[styles.ctaText, { color: theme.colors.text }]}>
+          <Text style={[styles.ctaText, { color: ON_PHOTO_TEXT }]}>
             Ready to grow your podcast?
           </Text>
           <TouchableOpacity
@@ -3994,7 +4007,7 @@ export default function OnboardingScreen() {
       </ImageBackground>
       <View style={styles.headerWithBack}>
         <OnboardingBackButton style={styles.backButton} onPress={handleBack} />
-        <Text style={[styles.headerStepText, { color: theme.colors.textSecondary }]}>
+        <Text style={[styles.headerStepText, { color: ON_PHOTO_TEXT_SECONDARY }]}>
           {getStepIndicatorText(currentStep, userType)}
         </Text>
         <View style={styles.backButtonPlaceholder} />
@@ -4015,7 +4028,7 @@ export default function OnboardingScreen() {
               }
             ]}
           >
-            <Text style={[styles.stepTitle, { color: theme.colors.text }]}>
+            <Text style={[styles.stepTitle, { color: ON_PHOTO_TEXT }]}>
               Let's set up your professional profile
             </Text>
           </Animated.View>
@@ -4042,12 +4055,12 @@ export default function OnboardingScreen() {
                 <Ionicons name="add" size={16} color="#FFFFFF" />
               </View>
             </TouchableOpacity>
-            <Text style={[styles.avatarPickerLabel, { color: theme.colors.textSecondary }]}>
+            <Text style={[styles.avatarPickerLabel, { color: ON_PHOTO_TEXT_SECONDARY }]}>
               Add profile photo (optional)
             </Text>
 
             <View style={styles.inputGroup}>
-              <Text style={[styles.inputLabel, { color: theme.colors.text }]}>Display Name</Text>
+              <Text style={[styles.inputLabel, { color: ON_PHOTO_TEXT }]}>Display Name</Text>
               <TextInput
                 style={[styles.textInput, {
                   backgroundColor: theme.colors.surface,
@@ -4062,7 +4075,7 @@ export default function OnboardingScreen() {
             </View>
 
             <View style={styles.inputGroup}>
-              <Text style={[styles.inputLabel, { color: theme.colors.text }]}>First Name (optional)</Text>
+              <Text style={[styles.inputLabel, { color: ON_PHOTO_TEXT }]}>First Name (optional)</Text>
               <TextInput
                 style={[styles.textInput, {
                   backgroundColor: theme.colors.surface,
@@ -4077,7 +4090,7 @@ export default function OnboardingScreen() {
             </View>
 
             <View style={styles.inputGroup}>
-              <Text style={[styles.inputLabel, { color: theme.colors.text }]}>Last Name (optional)</Text>
+              <Text style={[styles.inputLabel, { color: ON_PHOTO_TEXT }]}>Last Name (optional)</Text>
               <TextInput
                 style={[styles.textInput, {
                   backgroundColor: theme.colors.surface,
@@ -4092,9 +4105,9 @@ export default function OnboardingScreen() {
             </View>
 
             <View style={styles.inputGroup}>
-              <Text style={[styles.inputLabel, { color: theme.colors.text }]}>Username</Text>
+              <Text style={[styles.inputLabel, { color: ON_PHOTO_TEXT }]}>Username</Text>
               <View style={styles.usernameContainer}>
-                <Text style={[styles.usernamePrefix, { color: theme.colors.textSecondary }]}>@</Text>
+                <Text style={[styles.usernamePrefix, { color: ON_PHOTO_TEXT_SECONDARY }]}>@</Text>
                 <TextInput
                   style={[styles.textInput, styles.usernameInput, {
                     backgroundColor: theme.colors.surface,
@@ -4109,7 +4122,7 @@ export default function OnboardingScreen() {
                 />
               </View>
               {checkingUsername ? (
-                <Text style={[styles.usernameStatus, { color: theme.colors.textSecondary }]}>
+                <Text style={[styles.usernameStatus, { color: ON_PHOTO_TEXT_SECONDARY }]}>
                   Checking...
                 </Text>
               ) : usernameAvailable === true ? (
@@ -4121,14 +4134,14 @@ export default function OnboardingScreen() {
                   ✗ Already taken
                 </Text>
               ) : username.length > 0 && username.length < 3 ? (
-                <Text style={[styles.usernameStatus, { color: theme.colors.textSecondary }]}>
+                <Text style={[styles.usernameStatus, { color: ON_PHOTO_TEXT_SECONDARY }]}>
                   Minimum 3 characters
                 </Text>
               ) : null}
             </View>
 
             <View style={styles.inputGroup}>
-              <Text style={[styles.inputLabel, { color: theme.colors.text }]}>
+              <Text style={[styles.inputLabel, { color: ON_PHOTO_TEXT }]}>
                 Company/Organization (Optional)
               </Text>
               <TextInput
@@ -4145,15 +4158,16 @@ export default function OnboardingScreen() {
             </View>
 
             <View style={styles.inputGroup}>
-              <Text style={[styles.inputLabel, { color: theme.colors.text }]}>
+              <Text style={[styles.inputLabel, { color: ON_PHOTO_TEXT }]}>
                 Your Location
               </Text>
-              <Text style={[styles.inputHint, { color: theme.colors.textSecondary }]}>
+              <Text style={[styles.inputHint, { color: ON_PHOTO_TEXT_HINT }]}>
                 (Recommended - helps with local talent search)
               </Text>
               <CountrySelector
                 value={country}
                 onChange={setCountry}
+                onDarkOverlay
               />
               <TextInput
                 style={[styles.textInput, {
@@ -4211,7 +4225,7 @@ export default function OnboardingScreen() {
       </ImageBackground>
       <View style={styles.headerWithBack}>
         <OnboardingBackButton style={styles.backButton} onPress={handleBack} />
-        <Text style={[styles.headerStepText, { color: theme.colors.textSecondary }]}>
+        <Text style={[styles.headerStepText, { color: ON_PHOTO_TEXT_SECONDARY }]}>
           {getStepIndicatorText(currentStep, userType)}
         </Text>
         <View style={styles.backButtonPlaceholder} />
@@ -4227,13 +4241,13 @@ export default function OnboardingScreen() {
             }
           ]}
         >
-          <Text style={[styles.stepTitle, { color: theme.colors.text }]}>
+          <Text style={[styles.stepTitle, { color: ON_PHOTO_TEXT }]}>
             What's your role in the industry?
           </Text>
-          <Text style={[styles.stepSubtitle, { color: theme.colors.textSecondary }]}>
+          <Text style={[styles.stepSubtitle, { color: ON_PHOTO_TEXT_SECONDARY }]}>
             Help creators understand how you can work together
           </Text>
-          <Text style={[styles.inputHint, { color: theme.colors.textSecondary, marginTop: 8 }]}>
+          <Text style={[styles.inputHint, { color: ON_PHOTO_TEXT_HINT, marginTop: 8 }]}>
             (Select your primary role)
           </Text>
         </Animated.View>
@@ -4316,7 +4330,7 @@ export default function OnboardingScreen() {
       </ImageBackground>
       <View style={styles.headerWithBack}>
         <OnboardingBackButton style={styles.backButton} onPress={handleBack} />
-        <Text style={[styles.headerStepText, { color: theme.colors.textSecondary }]}>
+        <Text style={[styles.headerStepText, { color: ON_PHOTO_TEXT_SECONDARY }]}>
           {getStepIndicatorText(currentStep, userType)}
           </Text>
         <View style={styles.backButtonPlaceholder} />
@@ -4332,13 +4346,13 @@ export default function OnboardingScreen() {
             }
           ]}
         >
-          <Text style={[styles.stepTitle, { color: theme.colors.text }]}>
+          <Text style={[styles.stepTitle, { color: ON_PHOTO_TEXT }]}>
             What genres do you work with?
           </Text>
-          <Text style={[styles.stepSubtitle, { color: theme.colors.textSecondary }]}>
+          <Text style={[styles.stepSubtitle, { color: ON_PHOTO_TEXT_SECONDARY }]}>
             We'll match you with relevant creators and opportunities
           </Text>
-          <Text style={[styles.inputHint, { color: theme.colors.textSecondary, marginTop: 8 }]}>
+          <Text style={[styles.inputHint, { color: ON_PHOTO_TEXT_HINT, marginTop: 8 }]}>
             (Select 2-5 genres)
           </Text>
         </Animated.View>
@@ -4363,7 +4377,7 @@ export default function OnboardingScreen() {
           {loadingGenres ? (
             <View style={styles.loadingContainer}>
               <ActivityIndicator size="small" color={theme.colors.primary} />
-              <Text style={[styles.loadingText, { color: theme.colors.textSecondary }]}>
+              <Text style={[styles.loadingText, { color: ON_PHOTO_TEXT_SECONDARY }]}>
                 Loading genres...
               </Text>
             </View>
@@ -4438,7 +4452,7 @@ export default function OnboardingScreen() {
       </ImageBackground>
       <View style={styles.headerWithBack}>
         <OnboardingBackButton style={styles.backButton} onPress={handleBack} />
-        <Text style={[styles.headerStepText, { color: theme.colors.textSecondary }]}>
+        <Text style={[styles.headerStepText, { color: ON_PHOTO_TEXT_SECONDARY }]}>
           {getStepIndicatorText(currentStep, userType)}
         </Text>
         <View style={styles.backButtonPlaceholder} />
@@ -4454,13 +4468,13 @@ export default function OnboardingScreen() {
             }
           ]}
         >
-          <Text style={[styles.stepTitle, { color: theme.colors.text }]}>
+          <Text style={[styles.stepTitle, { color: ON_PHOTO_TEXT }]}>
             What brings you to SoundBridge?
           </Text>
-          <Text style={[styles.stepSubtitle, { color: theme.colors.textSecondary }]}>
+          <Text style={[styles.stepSubtitle, { color: ON_PHOTO_TEXT_SECONDARY }]}>
             Help us personalize your experience
           </Text>
-          <Text style={[styles.inputHint, { color: theme.colors.textSecondary, marginTop: 8 }]}>
+          <Text style={[styles.inputHint, { color: ON_PHOTO_TEXT_HINT, marginTop: 8 }]}>
             (Select all that apply)
           </Text>
         </Animated.View>
@@ -4551,7 +4565,7 @@ export default function OnboardingScreen() {
       </ImageBackground>
       <View style={styles.headerWithBack}>
         <OnboardingBackButton style={styles.backButton} onPress={handleBack} />
-        <Text style={[styles.headerStepText, { color: theme.colors.textSecondary }]}>
+        <Text style={[styles.headerStepText, { color: ON_PHOTO_TEXT_SECONDARY }]}>
           {getStepIndicatorText(currentStep, userType)}
         </Text>
         <View style={styles.backButtonPlaceholder} />
@@ -4567,7 +4581,7 @@ export default function OnboardingScreen() {
             }
           ]}
         >
-          <Text style={[styles.stepTitle, { color: theme.colors.text }]}>
+          <Text style={[styles.stepTitle, { color: ON_PHOTO_TEXT }]}>
             Connect with talented creators and industry peers
           </Text>
         </Animated.View>
@@ -4575,7 +4589,7 @@ export default function OnboardingScreen() {
         {loadingCreators ? (
           <View style={styles.loadingContainer}>
             <ActivityIndicator size="large" color={theme.colors.primary} />
-            <Text style={[styles.loadingText, { color: theme.colors.textSecondary }]}>
+            <Text style={[styles.loadingText, { color: ON_PHOTO_TEXT_SECONDARY }]}>
               Loading creators...
             </Text>
           </View>
@@ -4662,7 +4676,7 @@ export default function OnboardingScreen() {
             }
           ]}
         >
-          <Text style={[styles.ctaText, { color: theme.colors.text }]}>
+          <Text style={[styles.ctaText, { color: ON_PHOTO_TEXT }]}>
             Ready to find your next collaboration?
           </Text>
           <TouchableOpacity
@@ -4704,7 +4718,7 @@ export default function OnboardingScreen() {
       </ImageBackground>
       <View style={styles.headerWithBack}>
         <OnboardingBackButton style={styles.backButton} onPress={handleBack} />
-        <Text style={[styles.headerStepText, { color: theme.colors.textSecondary }]}>
+        <Text style={[styles.headerStepText, { color: ON_PHOTO_TEXT_SECONDARY }]}>
           {getStepIndicatorText(currentStep, userType)}
         </Text>
         <View style={styles.backButtonPlaceholder} />
@@ -4725,7 +4739,7 @@ export default function OnboardingScreen() {
               }
             ]}
           >
-            <Text style={[styles.stepTitle, { color: theme.colors.text }]}>
+            <Text style={[styles.stepTitle, { color: ON_PHOTO_TEXT }]}>
               Let's set up your profile
             </Text>
           </Animated.View>
@@ -4752,12 +4766,12 @@ export default function OnboardingScreen() {
                 <Ionicons name="add" size={16} color="#FFFFFF" />
               </View>
             </TouchableOpacity>
-            <Text style={[styles.avatarPickerLabel, { color: theme.colors.textSecondary }]}>
+            <Text style={[styles.avatarPickerLabel, { color: ON_PHOTO_TEXT_SECONDARY }]}>
               Add profile photo (optional)
             </Text>
 
             <View style={styles.inputGroup}>
-              <Text style={[styles.inputLabel, { color: theme.colors.text }]}>Display Name</Text>
+              <Text style={[styles.inputLabel, { color: ON_PHOTO_TEXT }]}>Display Name</Text>
               <TextInput
                 style={[styles.textInput, {
                   backgroundColor: theme.colors.surface,
@@ -4772,7 +4786,7 @@ export default function OnboardingScreen() {
             </View>
 
             <View style={styles.inputGroup}>
-              <Text style={[styles.inputLabel, { color: theme.colors.text }]}>First Name (optional)</Text>
+              <Text style={[styles.inputLabel, { color: ON_PHOTO_TEXT }]}>First Name (optional)</Text>
               <TextInput
                 style={[styles.textInput, {
                   backgroundColor: theme.colors.surface,
@@ -4787,7 +4801,7 @@ export default function OnboardingScreen() {
             </View>
 
             <View style={styles.inputGroup}>
-              <Text style={[styles.inputLabel, { color: theme.colors.text }]}>Last Name (optional)</Text>
+              <Text style={[styles.inputLabel, { color: ON_PHOTO_TEXT }]}>Last Name (optional)</Text>
               <TextInput
                 style={[styles.textInput, {
                   backgroundColor: theme.colors.surface,
@@ -4802,9 +4816,9 @@ export default function OnboardingScreen() {
             </View>
 
             <View style={styles.inputGroup}>
-              <Text style={[styles.inputLabel, { color: theme.colors.text }]}>Username</Text>
+              <Text style={[styles.inputLabel, { color: ON_PHOTO_TEXT }]}>Username</Text>
               <View style={styles.usernameContainer}>
-                <Text style={[styles.usernamePrefix, { color: theme.colors.textSecondary }]}>@</Text>
+                <Text style={[styles.usernamePrefix, { color: ON_PHOTO_TEXT_SECONDARY }]}>@</Text>
                 <TextInput
                   style={[styles.textInput, styles.usernameInput, {
                     backgroundColor: theme.colors.surface,
@@ -4819,7 +4833,7 @@ export default function OnboardingScreen() {
                 />
               </View>
               {checkingUsername ? (
-                <Text style={[styles.usernameStatus, { color: theme.colors.textSecondary }]}>
+                <Text style={[styles.usernameStatus, { color: ON_PHOTO_TEXT_SECONDARY }]}>
                   Checking...
                 </Text>
               ) : usernameAvailable === true ? (
@@ -4831,19 +4845,20 @@ export default function OnboardingScreen() {
                   ✗ Already taken
                 </Text>
               ) : username.length > 0 && username.length < 3 ? (
-                <Text style={[styles.usernameStatus, { color: theme.colors.textSecondary }]}>
+                <Text style={[styles.usernameStatus, { color: ON_PHOTO_TEXT_SECONDARY }]}>
                   Minimum 3 characters
                 </Text>
               ) : null}
             </View>
 
             <View style={styles.inputGroup}>
-              <Text style={[styles.inputLabel, { color: theme.colors.text }]}>
+              <Text style={[styles.inputLabel, { color: ON_PHOTO_TEXT }]}>
                 Your Location (Optional)
               </Text>
               <CountrySelector
                 value={country}
                 onChange={setCountry}
+                onDarkOverlay
               />
               <TextInput
                 style={[styles.textInput, {
@@ -4901,7 +4916,7 @@ export default function OnboardingScreen() {
       </ImageBackground>
       <View style={styles.headerWithBack}>
         <OnboardingBackButton style={styles.backButton} onPress={handleBack} />
-        <Text style={[styles.headerStepText, { color: theme.colors.textSecondary }]}>
+        <Text style={[styles.headerStepText, { color: ON_PHOTO_TEXT_SECONDARY }]}>
           {getStepIndicatorText(currentStep, userType)}
         </Text>
         <View style={styles.backButtonPlaceholder} />
@@ -4917,13 +4932,13 @@ export default function OnboardingScreen() {
             }
           ]}
         >
-        <Text style={[styles.stepTitle, { color: theme.colors.text }]}>
+        <Text style={[styles.stepTitle, { color: ON_PHOTO_TEXT }]}>
             What genres do you love?
         </Text>
-        <Text style={[styles.stepSubtitle, { color: theme.colors.textSecondary }]}>
+        <Text style={[styles.stepSubtitle, { color: ON_PHOTO_TEXT_SECONDARY }]}>
             We'll recommend creators and music you'll enjoy
         </Text>
-          <Text style={[styles.inputHint, { color: theme.colors.textSecondary, marginTop: 8 }]}>
+          <Text style={[styles.inputHint, { color: ON_PHOTO_TEXT_HINT, marginTop: 8 }]}>
             (Select 3-5 genres)
           </Text>
         </Animated.View>
@@ -4948,7 +4963,7 @@ export default function OnboardingScreen() {
       {loadingGenres ? (
         <View style={styles.loadingContainer}>
               <ActivityIndicator size="small" color={theme.colors.primary} />
-          <Text style={[styles.loadingText, { color: theme.colors.textSecondary }]}>
+          <Text style={[styles.loadingText, { color: ON_PHOTO_TEXT_SECONDARY }]}>
                 Loading genres...
           </Text>
         </View>
@@ -5023,7 +5038,7 @@ export default function OnboardingScreen() {
       </ImageBackground>
       <View style={styles.headerWithBack}>
         <OnboardingBackButton style={styles.backButton} onPress={handleBack} />
-        <Text style={[styles.headerStepText, { color: theme.colors.textSecondary }]}>
+        <Text style={[styles.headerStepText, { color: ON_PHOTO_TEXT_SECONDARY }]}>
           {getStepIndicatorText(currentStep, userType)}
                 </Text>
         <View style={styles.backButtonPlaceholder} />
@@ -5039,13 +5054,13 @@ export default function OnboardingScreen() {
             }
           ]}
         >
-          <Text style={[styles.stepTitle, { color: theme.colors.text }]}>
+          <Text style={[styles.stepTitle, { color: ON_PHOTO_TEXT }]}>
             What events would you attend?
           </Text>
-          <Text style={[styles.stepSubtitle, { color: theme.colors.textSecondary }]}>
+          <Text style={[styles.stepSubtitle, { color: ON_PHOTO_TEXT_SECONDARY }]}>
             We'll show you concerts and events in your area
           </Text>
-          <Text style={[styles.inputHint, { color: theme.colors.textSecondary, marginTop: 8 }]}>
+          <Text style={[styles.inputHint, { color: ON_PHOTO_TEXT_HINT, marginTop: 8 }]}>
             (Select at least 2)
           </Text>
         </Animated.View>
@@ -5070,7 +5085,7 @@ export default function OnboardingScreen() {
           {loadingEventTypes ? (
             <View style={styles.loadingContainer}>
               <ActivityIndicator size="small" color={theme.colors.primary} />
-              <Text style={[styles.loadingText, { color: theme.colors.textSecondary }]}>
+              <Text style={[styles.loadingText, { color: ON_PHOTO_TEXT_SECONDARY }]}>
                 Loading event types...
               </Text>
             </View>
@@ -5136,7 +5151,7 @@ export default function OnboardingScreen() {
               animateStepTransition('musicLover_valueDemo');
             }}
           >
-            <Text style={[styles.skipButtonText, { color: theme.colors.textSecondary }]}>
+            <Text style={[styles.skipButtonText, { color: ON_PHOTO_TEXT_SECONDARY }]}>
               Skip for now
             </Text>
           </TouchableOpacity>
@@ -5157,7 +5172,7 @@ export default function OnboardingScreen() {
       </ImageBackground>
       <View style={styles.headerWithBack}>
         <OnboardingBackButton style={styles.backButton} onPress={handleBack} />
-        <Text style={[styles.headerStepText, { color: theme.colors.textSecondary }]}>
+        <Text style={[styles.headerStepText, { color: ON_PHOTO_TEXT_SECONDARY }]}>
           {getStepIndicatorText(currentStep, userType)}
         </Text>
         <View style={styles.backButtonPlaceholder} />
@@ -5173,7 +5188,7 @@ export default function OnboardingScreen() {
             }
           ]}
         >
-          <Text style={[styles.stepTitle, { color: theme.colors.text }]}>
+          <Text style={[styles.stepTitle, { color: ON_PHOTO_TEXT }]}>
             Discover and support independent creators
           </Text>
         </Animated.View>
@@ -5181,7 +5196,7 @@ export default function OnboardingScreen() {
         {loadingCreators ? (
           <View style={styles.loadingContainer}>
             <ActivityIndicator size="large" color={theme.colors.primary} />
-            <Text style={[styles.loadingText, { color: theme.colors.textSecondary }]}>
+            <Text style={[styles.loadingText, { color: ON_PHOTO_TEXT_SECONDARY }]}>
               Loading creators...
             </Text>
           </View>
@@ -5267,7 +5282,7 @@ export default function OnboardingScreen() {
             }
           ]}
         >
-          <Text style={[styles.ctaText, { color: theme.colors.text }]}>
+          <Text style={[styles.ctaText, { color: ON_PHOTO_TEXT }]}>
             Ready to discover new music?
           </Text>
           <TouchableOpacity
@@ -5305,7 +5320,7 @@ export default function OnboardingScreen() {
       </ImageBackground>
       <View style={styles.headerWithBack}>
         <OnboardingBackButton style={styles.backButton} onPress={handleBack} />
-        <Text style={[styles.headerStepText, { color: theme.colors.textSecondary }]}>
+        <Text style={[styles.headerStepText, { color: ON_PHOTO_TEXT_SECONDARY }]}>
           {getStepIndicatorText(currentStep, userType || 'music_creator')}
         </Text>
         <View style={styles.backButtonPlaceholder} />
@@ -5321,13 +5336,13 @@ export default function OnboardingScreen() {
             }
           ]}
         >
-          <Text style={[styles.stepTitle, { color: theme.colors.text }]}>
+          <Text style={[styles.stepTitle, { color: ON_PHOTO_TEXT }]}>
             What events interest you?
           </Text>
-          <Text style={[styles.stepSubtitle, { color: theme.colors.textSecondary }]}>
+          <Text style={[styles.stepSubtitle, { color: ON_PHOTO_TEXT_SECONDARY }]}>
             We'll show you concerts, open mics, and workshops you'll love
           </Text>
-          <Text style={[styles.inputHint, { color: theme.colors.textSecondary, marginTop: 8 }]}>
+          <Text style={[styles.inputHint, { color: ON_PHOTO_TEXT_HINT, marginTop: 8 }]}>
             (Select at least 2)
           </Text>
         </Animated.View>
@@ -5352,7 +5367,7 @@ export default function OnboardingScreen() {
           {loadingEventTypes ? (
             <View style={styles.loadingContainer}>
               <ActivityIndicator size="small" color={theme.colors.primary} />
-              <Text style={[styles.loadingText, { color: theme.colors.textSecondary }]}>
+              <Text style={[styles.loadingText, { color: ON_PHOTO_TEXT_SECONDARY }]}>
                 Loading event types...
               </Text>
             </View>
@@ -5418,7 +5433,7 @@ export default function OnboardingScreen() {
               animateStepTransition('valueDemo');
             }}
           >
-            <Text style={[styles.skipButtonText, { color: theme.colors.textSecondary }]}>
+            <Text style={[styles.skipButtonText, { color: ON_PHOTO_TEXT_SECONDARY }]}>
               Skip for now
             </Text>
           </TouchableOpacity>
@@ -5439,7 +5454,7 @@ export default function OnboardingScreen() {
       </ImageBackground>
       <View style={styles.headerWithBack}>
         <OnboardingBackButton style={styles.backButton} onPress={handleBack} />
-        <Text style={[styles.headerStepText, { color: theme.colors.textSecondary }]}>
+        <Text style={[styles.headerStepText, { color: ON_PHOTO_TEXT_SECONDARY }]}>
           {getStepIndicatorText(currentStep, userType || 'music_creator')}
         </Text>
         <View style={styles.backButtonPlaceholder} />
@@ -5455,7 +5470,7 @@ export default function OnboardingScreen() {
             }
           ]}
         >
-          <Text style={[styles.stepTitle, { color: theme.colors.text }]}>
+          <Text style={[styles.stepTitle, { color: ON_PHOTO_TEXT }]}>
             You're joining an amazing community
           </Text>
         </Animated.View>
@@ -5463,7 +5478,7 @@ export default function OnboardingScreen() {
         {loadingCreators ? (
           <View style={styles.loadingContainer}>
             <ActivityIndicator size="large" color={theme.colors.primary} />
-            <Text style={[styles.loadingText, { color: theme.colors.textSecondary }]}>
+            <Text style={[styles.loadingText, { color: ON_PHOTO_TEXT_SECONDARY }]}>
               Loading creators...
             </Text>
           </View>
@@ -5549,7 +5564,7 @@ export default function OnboardingScreen() {
             }
           ]}
         >
-          <Text style={[styles.ctaText, { color: theme.colors.text }]}>
+          <Text style={[styles.ctaText, { color: ON_PHOTO_TEXT }]}>
             Ready to get discovered?
           </Text>
           <TouchableOpacity
@@ -5590,7 +5605,7 @@ export default function OnboardingScreen() {
       </ImageBackground>
       <View style={styles.headerWithBack}>
         <OnboardingBackButton style={styles.backButton} onPress={handleBack} />
-        <Text style={[styles.headerStepText, { color: theme.colors.textSecondary }]}>
+        <Text style={[styles.headerStepText, { color: ON_PHOTO_TEXT_SECONDARY }]}>
           {getStepIndicatorText(currentStep, userType)}
         </Text>
         <View style={styles.backButtonPlaceholder} />
@@ -5598,8 +5613,8 @@ export default function OnboardingScreen() {
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1 }}>
         <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
           <Animated.View style={[styles.headerContainer, { opacity: fadeAnim, transform: [{ translateY: slideAnim }, { scale: scaleAnim }] }]}>
-            <Text style={[styles.stepTitle, { color: theme.colors.text }]}>Set up your organiser profile</Text>
-            <Text style={[styles.stepSubtitle, { color: theme.colors.textSecondary }]}>How should the community find you?</Text>
+            <Text style={[styles.stepTitle, { color: ON_PHOTO_TEXT }]}>Set up your organiser profile</Text>
+            <Text style={[styles.stepSubtitle, { color: ON_PHOTO_TEXT_SECONDARY }]}>How should the community find you?</Text>
           </Animated.View>
           <Animated.View style={[styles.formContainer, { opacity: fadeAnim, transform: [{ translateY: slideAnim }] }]}>
             {/* Profile Photo */}
@@ -5615,12 +5630,12 @@ export default function OnboardingScreen() {
                 <Ionicons name="add" size={16} color="#FFFFFF" />
               </View>
             </TouchableOpacity>
-            <Text style={[styles.avatarPickerLabel, { color: theme.colors.textSecondary }]}>
+            <Text style={[styles.avatarPickerLabel, { color: ON_PHOTO_TEXT_SECONDARY }]}>
               Add profile photo (optional)
             </Text>
 
             <View style={styles.inputGroup}>
-              <Text style={[styles.inputLabel, { color: theme.colors.text }]}>Display Name</Text>
+              <Text style={[styles.inputLabel, { color: ON_PHOTO_TEXT }]}>Display Name</Text>
               <TextInput
                 style={[styles.textInput, { backgroundColor: theme.colors.surface, borderColor: theme.colors.border, color: theme.colors.text }]}
                 value={displayName}
@@ -5631,7 +5646,7 @@ export default function OnboardingScreen() {
             </View>
 
             <View style={styles.inputGroup}>
-              <Text style={[styles.inputLabel, { color: theme.colors.text }]}>First Name (optional)</Text>
+              <Text style={[styles.inputLabel, { color: ON_PHOTO_TEXT }]}>First Name (optional)</Text>
               <TextInput
                 style={[styles.textInput, {
                   backgroundColor: theme.colors.surface,
@@ -5646,7 +5661,7 @@ export default function OnboardingScreen() {
             </View>
 
             <View style={styles.inputGroup}>
-              <Text style={[styles.inputLabel, { color: theme.colors.text }]}>Last Name (optional)</Text>
+              <Text style={[styles.inputLabel, { color: ON_PHOTO_TEXT }]}>Last Name (optional)</Text>
               <TextInput
                 style={[styles.textInput, {
                   backgroundColor: theme.colors.surface,
@@ -5660,9 +5675,9 @@ export default function OnboardingScreen() {
               />
             </View>
             <View style={styles.inputGroup}>
-              <Text style={[styles.inputLabel, { color: theme.colors.text }]}>Username</Text>
+              <Text style={[styles.inputLabel, { color: ON_PHOTO_TEXT }]}>Username</Text>
               <View style={styles.usernameContainer}>
-                <Text style={[styles.usernamePrefix, { color: theme.colors.textSecondary }]}>@</Text>
+                <Text style={[styles.usernamePrefix, { color: ON_PHOTO_TEXT_SECONDARY }]}>@</Text>
                 <TextInput
                   style={[styles.textInput, styles.usernameInput, { backgroundColor: theme.colors.surface, borderColor: theme.colors.border, color: theme.colors.text }]}
                   value={username}
@@ -5673,7 +5688,7 @@ export default function OnboardingScreen() {
                 />
               </View>
               {checkingUsername ? (
-                <Text style={[styles.usernameStatus, { color: theme.colors.textSecondary }]}>Checking...</Text>
+                <Text style={[styles.usernameStatus, { color: ON_PHOTO_TEXT_SECONDARY }]}>Checking...</Text>
               ) : usernameAvailable === true ? (
                 <Text style={[styles.usernameStatus, { color: '#10B981' }]}>✓ Available</Text>
               ) : usernameAvailable === false ? (
@@ -5681,8 +5696,8 @@ export default function OnboardingScreen() {
               ) : null}
             </View>
             <View style={styles.inputGroup}>
-              <Text style={[styles.inputLabel, { color: theme.colors.text }]}>Location (Optional)</Text>
-              <CountrySelector value={country} onChange={setCountry} />
+              <Text style={[styles.inputLabel, { color: ON_PHOTO_TEXT }]}>Location (Optional)</Text>
+              <CountrySelector value={country} onChange={setCountry} onDarkOverlay />
               <TextInput
                 style={[styles.textInput, { backgroundColor: theme.colors.surface, borderColor: theme.colors.border, color: theme.colors.text, marginTop: 12 }]}
                 value={location}
@@ -5713,15 +5728,15 @@ export default function OnboardingScreen() {
       </ImageBackground>
       <View style={styles.headerWithBack}>
         <OnboardingBackButton style={styles.backButton} onPress={handleBack} />
-        <Text style={[styles.headerStepText, { color: theme.colors.textSecondary }]}>
+        <Text style={[styles.headerStepText, { color: ON_PHOTO_TEXT_SECONDARY }]}>
           {getStepIndicatorText(currentStep, userType)}
         </Text>
         <View style={styles.backButtonPlaceholder} />
       </View>
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         <Animated.View style={[styles.headerContainer, { opacity: fadeAnim, transform: [{ translateY: slideAnim }, { scale: scaleAnim }] }]}>
-          <Text style={[styles.stepTitle, { color: theme.colors.text }]}>What kinds of events do you organise?</Text>
-          <Text style={[styles.stepSubtitle, { color: theme.colors.textSecondary }]}>Select all that apply</Text>
+          <Text style={[styles.stepTitle, { color: ON_PHOTO_TEXT }]}>What kinds of events do you organise?</Text>
+          <Text style={[styles.stepSubtitle, { color: ON_PHOTO_TEXT_SECONDARY }]}>Select all that apply</Text>
         </Animated.View>
         <Animated.View style={[{ opacity: fadeAnim, transform: [{ translateY: slideAnim }] }]}>
           <View style={styles.genresList}>
@@ -5765,15 +5780,15 @@ export default function OnboardingScreen() {
       </ImageBackground>
       <View style={styles.headerWithBack}>
         <OnboardingBackButton style={styles.backButton} onPress={handleBack} />
-        <Text style={[styles.headerStepText, { color: theme.colors.textSecondary }]}>
+        <Text style={[styles.headerStepText, { color: ON_PHOTO_TEXT_SECONDARY }]}>
           {getStepIndicatorText(currentStep, userType)}
         </Text>
         <View style={styles.backButtonPlaceholder} />
       </View>
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         <Animated.View style={[styles.headerContainer, { opacity: fadeAnim, transform: [{ translateY: slideAnim }, { scale: scaleAnim }] }]}>
-          <Text style={[styles.stepTitle, { color: theme.colors.text }]}>What's your event reach?</Text>
-          <Text style={[styles.stepSubtitle, { color: theme.colors.textSecondary }]}>This helps us surface your events to the right audience</Text>
+          <Text style={[styles.stepTitle, { color: ON_PHOTO_TEXT }]}>What's your event reach?</Text>
+          <Text style={[styles.stepSubtitle, { color: ON_PHOTO_TEXT_SECONDARY }]}>This helps us surface your events to the right audience</Text>
         </Animated.View>
         <Animated.View style={[{ opacity: fadeAnim, transform: [{ translateY: slideAnim }] }]}>
           {eventOrganiserReachOptions.map((option) => (
@@ -5788,7 +5803,7 @@ export default function OnboardingScreen() {
             >
               <View style={styles.roleTextContent}>
                 <View style={styles.roleHeader}>
-                  <Text style={[styles.roleTitle, { color: theme.colors.text }]}>{option.label}</Text>
+                  <Text style={styles.roleTitle}>{option.label}</Text>
                   <View style={[styles.radioCircle, selectedOrgReach === option.id && styles.radioCircleChecked]}>
                     {selectedOrgReach === option.id && <View style={styles.radioCircleInner} />}
                   </View>
@@ -5817,15 +5832,15 @@ export default function OnboardingScreen() {
       </ImageBackground>
       <View style={styles.headerWithBack}>
         <OnboardingBackButton style={styles.backButton} onPress={handleBack} />
-        <Text style={[styles.headerStepText, { color: theme.colors.textSecondary }]}>
+        <Text style={[styles.headerStepText, { color: ON_PHOTO_TEXT_SECONDARY }]}>
           {getStepIndicatorText(currentStep, userType)}
         </Text>
         <View style={styles.backButtonPlaceholder} />
       </View>
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         <Animated.View style={[styles.headerContainer, { opacity: fadeAnim, transform: [{ translateY: slideAnim }, { scale: scaleAnim }] }]}>
-          <Text style={[styles.stepTitle, { color: theme.colors.text }]}>Organisers like you are thriving here</Text>
-          <Text style={[styles.stepSubtitle, { color: theme.colors.textSecondary }]}>
+          <Text style={[styles.stepTitle, { color: ON_PHOTO_TEXT }]}>Organisers like you are thriving here</Text>
+          <Text style={[styles.stepSubtitle, { color: ON_PHOTO_TEXT_SECONDARY }]}>
             SoundBridge gives you tools to sell tickets, reach local audiences, and grow your event brand.
           </Text>
         </Animated.View>
@@ -5872,7 +5887,7 @@ export default function OnboardingScreen() {
         </ImageBackground>
         <View style={styles.headerWithBack}>
           <OnboardingBackButton style={styles.backButton} onPress={handleBack} />
-          <Text style={[styles.headerStepText, { color: theme.colors.textSecondary }]}>
+          <Text style={[styles.headerStepText, { color: ON_PHOTO_TEXT_SECONDARY }]}>
             {getStepIndicatorText(currentStep, userType)}
           </Text>
           <View style={styles.backButtonPlaceholder} />
@@ -6063,8 +6078,8 @@ export default function OnboardingScreen() {
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1 }}>
         <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
           <Animated.View style={[styles.headerContainer, { opacity: fadeAnim, transform: [{ translateY: slideAnim }, { scale: scaleAnim }] }]}>
-            <Text style={[styles.stepTitle, { color: theme.colors.text }]}>Introduce yourself 👋</Text>
-            <Text style={[styles.stepSubtitle, { color: theme.colors.textSecondary }]}>
+            <Text style={[styles.stepTitle, { color: ON_PHOTO_TEXT }]}>Introduce yourself 👋</Text>
+            <Text style={[styles.stepSubtitle, { color: ON_PHOTO_TEXT_SECONDARY }]}>
               Your first post is how the community meets you. Make it yours.
             </Text>
           </Animated.View>
@@ -6174,10 +6189,10 @@ export default function OnboardingScreen() {
         <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1 }}>
           <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
             <Animated.View style={[styles.headerContainer, { opacity: fadeAnim, transform: [{ translateY: slideAnim }, { scale: scaleAnim }] }]}>
-              <Text style={[styles.stepTitle, { color: theme.colors.text }]}>
+              <Text style={[styles.stepTitle, { color: ON_PHOTO_TEXT }]}>
                 Upload your first {contentWord}
               </Text>
-              <Text style={[styles.stepSubtitle, { color: theme.colors.textSecondary }]}>
+              <Text style={[styles.stepSubtitle, { color: ON_PHOTO_TEXT_SECONDARY }]}>
                 {contentWord === 'episode'
                   ? 'Your profile is ready. Add an episode now so listeners can find you, or do it later from the Upload tab.'
                   : 'Your profile is ready. Add a track now so people can hear you, or do it later from the Upload tab.'}
@@ -6211,7 +6226,7 @@ export default function OnboardingScreen() {
                 accessibilityRole="button"
                 accessibilityLabel="Skip, I will upload later"
               >
-                <Text style={{ color: theme.colors.textSecondary, fontSize: 15, fontWeight: '600' }}>
+                <Text style={{ color: ON_PHOTO_TEXT_SECONDARY, fontSize: 15, fontWeight: '600' }}>
                   Skip for now
                 </Text>
               </TouchableOpacity>
@@ -6565,7 +6580,7 @@ export default function OnboardingScreen() {
         </ImageBackground>
         <View style={styles.headerWithBack}>
           <OnboardingBackButton style={styles.backButton} onPress={handleBack} />
-          <Text style={[styles.headerStepText, { color: theme.colors.textSecondary }]}>
+          <Text style={[styles.headerStepText, { color: ON_PHOTO_TEXT_SECONDARY }]}>
             {getStepIndicatorText(currentStep, userType)}
           </Text>
           <View style={styles.backButtonPlaceholder} />
@@ -6581,10 +6596,10 @@ export default function OnboardingScreen() {
               }
             ]}
           >
-            <Text style={[styles.stepTitle, { color: theme.colors.text }]}>
+            <Text style={[styles.stepTitle, { color: ON_PHOTO_TEXT }]}>
               One last thing 🎉
             </Text>
-            <Text style={[styles.stepSubtitle, { color: theme.colors.textSecondary, marginTop: 8 }]}>
+            <Text style={[styles.stepSubtitle, { color: ON_PHOTO_TEXT_SECONDARY, marginTop: 8 }]}>
               Start free — upgrade anytime from your profile
             </Text>
           </Animated.View>
@@ -6713,7 +6728,7 @@ export default function OnboardingScreen() {
           </Animated.View>
 
           <View style={{ alignItems: 'center', marginTop: 16 }}>
-            <Text style={[styles.socialProofText, { color: theme.colors.textSecondary, marginBottom: 16 }]}>
+            <Text style={[styles.socialProofText, { color: ON_PHOTO_TEXT_SECONDARY, marginBottom: 16 }]}>
               Start with basics, upgrade anytime
             </Text>
           </View>
@@ -6734,7 +6749,7 @@ export default function OnboardingScreen() {
       </ImageBackground>
       <View style={styles.headerWithBack}>
         <OnboardingBackButton style={styles.backButton} onPress={handleBack} />
-        <Text style={[styles.headerStepText, { color: theme.colors.textSecondary }]}>
+        <Text style={[styles.headerStepText, { color: ON_PHOTO_TEXT_SECONDARY }]}>
           Finalizing...
         </Text>
         <View style={styles.backButtonPlaceholder} />
@@ -6750,10 +6765,10 @@ export default function OnboardingScreen() {
           }
         ]}
       >
-        <Text style={[styles.stepTitle, { color: theme.colors.text }]}>
+        <Text style={[styles.stepTitle, { color: ON_PHOTO_TEXT }]}>
             Upgrade to Pro - Risk Free
         </Text>
-        <Text style={[styles.stepSubtitle, { color: theme.colors.textSecondary }]}>
+        <Text style={[styles.stepSubtitle, { color: ON_PHOTO_TEXT_SECONDARY }]}>
             You'll be charged £9.99 today to start your Pro subscription. If you're not satisfied within 7 days, simply request a refund from your billing settings for a full refund - no questions asked.
         </Text>
       </Animated.View>
@@ -6932,23 +6947,23 @@ export default function OnboardingScreen() {
               transform: [{ translateY: slideAnim }]
             }}
           >
-        <Text style={[styles.completionTitle, { color: theme.colors.text }]}>
+        <Text style={[styles.completionTitle, { color: ON_PHOTO_TEXT }]}>
           Welcome to SoundBridge!
         </Text>
         
-        <Text style={[styles.completionSubtitle, { color: theme.colors.textSecondary }]}>
+        <Text style={[styles.completionSubtitle, { color: ON_PHOTO_TEXT_SECONDARY }]}>
           Your account is ready. Let's start discovering amazing music!
         </Text>
 
             {selectedTier === 'pro' ? (
           <View style={styles.trialActiveContainer}>
             <Ionicons name="star" size={24} color="#F59E0B" />
-            <Text style={[styles.trialActiveText, { color: theme.colors.text }]}>
+            <Text style={[styles.trialActiveText, { color: ON_PHOTO_TEXT }]}>
                   Pro Active
                 </Text>
                 <View style={styles.moneyBackGuaranteeBadge}>
                   <Ionicons name="shield-checkmark" size={16} color="#10B981" />
-                  <Text style={[styles.moneyBackGuaranteeText, { color: theme.colors.textSecondary }]}>
+                  <Text style={[styles.moneyBackGuaranteeText, { color: ON_PHOTO_TEXT_SECONDARY }]}>
                     7-day money-back guarantee (ends {getMoneyBackGuaranteeEndDate()})
                   </Text>
                 </View>
@@ -6956,10 +6971,10 @@ export default function OnboardingScreen() {
             ) : (
               <View style={styles.freePlanContainer}>
                 <Ionicons name="information-circle" size={24} color={theme.colors.primary} />
-                <Text style={[styles.freePlanText, { color: theme.colors.text }]}>
+                <Text style={[styles.freePlanText, { color: ON_PHOTO_TEXT }]}>
                   You're on the Free plan
                 </Text>
-                <Text style={[styles.freePlanSubtext, { color: theme.colors.textSecondary }]}>
+                <Text style={[styles.freePlanSubtext, { color: ON_PHOTO_TEXT_SECONDARY }]}>
                   Upgrade anytime to unlock Pro features
             </Text>
           </View>
