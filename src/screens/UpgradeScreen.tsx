@@ -210,12 +210,24 @@ export default function UpgradeScreen() {
         console.warn('   1. Network issue preventing RevenueCat connection');
         console.warn('   2. Invalid RevenueCat API key');
         console.warn('   3. RevenueCat dashboard not configured properly');
-        Alert.alert(
-          'Service Not Ready',
-          'The subscription service is still initializing. Please try again in a moment.',
-          [{ text: 'OK' }]
-        );
-        return;
+
+        // One extra attempt before giving up — initialize() itself enforces
+        // a minimum gap between retries, so this can't turn into a loop.
+        console.warn('🔄 Making one more attempt to initialize RevenueCat...');
+        const rcApiKey = Platform.OS === 'android' ? config.revenueCatAndroidApiKey : config.revenueCatApiKey;
+        if (rcApiKey && rcApiKey.trim().length > 0) {
+          await RevenueCatService.initialize(rcApiKey, user?.id);
+        }
+
+        if (!RevenueCatService.isReady()) {
+          console.warn('⚠️ RevenueCat still not ready after retry attempt');
+          Alert.alert(
+            'Connection Problem',
+            'Could not connect to the subscription service. Please check your internet connection and try again.',
+            [{ text: 'OK' }]
+          );
+          return;
+        }
       }
 
       console.log('✅ RevenueCat is ready, fetching products...');

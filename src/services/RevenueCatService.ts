@@ -31,8 +31,15 @@ class RevenueCatService {
   private isInitialized = false;
   private initializationAttempted = false;
   private initializationFailed = false;
+  private lastInitializationAttemptAt = 0;
   private currentOffering: PurchasesOffering | null = null;
-  
+
+  // Minimum time between initialization attempts after a failure, so a
+  // failed init (bad network, missing API key, etc.) doesn't leave isReady()
+  // stuck false for the rest of the app session, but also can't be hammered
+  // into a retry loop by every screen that polls isReady().
+  static readonly MIN_RETRY_GAP_MS = 30_000;
+
   /**
    * Check if running in Expo Go (where native store features aren't available)
    */
@@ -52,9 +59,25 @@ class RevenueCatService {
    * @param appUserID - Optional user ID (Supabase user ID recommended)
    */
   async initialize(apiKey: string, appUserID?: string): Promise<boolean> {
-    // Prevent re-initialization if already attempted and failed
+    // Already succeeded — nothing to do.
+    if (this.isInitialized) {
+      return true;
+    }
+
+    // A previous attempt failed: allow a retry, but only after
+    // MIN_RETRY_GAP_MS has passed, so a failure doesn't leave isReady()
+    // stuck false forever, and so repeated callers (every screen that
+    // polls isReady()) can't turn this into a tight retry loop.
     if (this.initializationAttempted && this.initializationFailed) {
-      console.log('⚠️ RevenueCat initialization already attempted and failed. Skipping to prevent loop.');
+      const elapsedMs = Date.now() - this.lastInitializationAttemptAt;
+      if (elapsedMs < RevenueCatService.MIN_RETRY_GAP_MS) {
+        console.log(`⚠️ RevenueCat initialization failed previously. Retry available in ${Math.ceil((RevenueCatService.MIN_RETRY_GAP_MS - elapsedMs) / 1000)}s. Skipping.`);
+        return false;
+      }
+      console.log('🔄 Retrying RevenueCat initialization after previous failure...');
+    } else if (this.initializationAttempted && !this.isInitialized) {
+      // Prevent multiple simultaneous initialization attempts
+      console.log('⚠️ RevenueCat initialization already in progress. Skipping duplicate call.');
       return false;
     }
 
@@ -64,16 +87,12 @@ class RevenueCatService {
       console.log('ℹ️ Use a development build or Test Store API Key for testing. See: https://rev.cat/sdk-test-store');
       this.initializationAttempted = true;
       this.initializationFailed = true;
-      return false;
-    }
-
-    // Prevent multiple simultaneous initialization attempts
-    if (this.initializationAttempted && !this.isInitialized) {
-      console.log('⚠️ RevenueCat initialization already in progress. Skipping duplicate call.');
+      this.lastInitializationAttemptAt = Date.now();
       return false;
     }
 
     this.initializationAttempted = true;
+    this.lastInitializationAttemptAt = Date.now();
 
     if (!apiKey || apiKey.trim().length === 0) {
       console.warn('⚠️ RevenueCat API key is empty. Skipping initialization to prevent crash.');
@@ -594,6 +613,7 @@ class RevenueCatService {
     this.isInitialized = false;
     this.initializationAttempted = false;
     this.initializationFailed = false;
+    this.lastInitializationAttemptAt = 0;
     this.currentOffering = null;
   }
 }
