@@ -1331,6 +1331,21 @@ export default function OnboardingScreen() {
     ]).start((_result) => {
       // Always navigate — even if animation was interrupted (prevents blank screen)
       setCurrentStep(nextStep);
+
+      // Fire-and-forget: record the furthest onboarding step reached, for the
+      // product-metrics funnel. Forward-only (no equivalent write in
+      // animateStepTransitionBack) — this must reflect furthest reached, not
+      // last screen shown after backing up. Never awaited — a failed write
+      // here must never affect navigation.
+      if (user?.id) {
+        supabase
+          .from('profiles')
+          .update({ onboarding_step: nextStep })
+          .eq('id', user.id)
+          .then(({ error }) => {
+            if (error) console.warn('⚠️ onboarding_step write failed (non-critical):', error.message);
+          });
+      }
     });
   };
 
