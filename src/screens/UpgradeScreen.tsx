@@ -24,6 +24,7 @@ import { useTheme } from '../contexts/ThemeContext';
 import RevenueCatService, { RevenueCatProduct } from '../services/RevenueCatService';
 import { config } from '../config/environment';
 import { subscriptionPlans, Plan } from '../constants/subscriptionPlans';
+import { analyticsService } from '../services/analytics/analyticsService';
 
 export default function UpgradeScreen() {
   const navigation = useNavigation();
@@ -44,6 +45,10 @@ export default function UpgradeScreen() {
   useEffect(() => {
     loadProducts();
     checkSubscriptionStatus();
+  }, []);
+
+  useEffect(() => {
+    analyticsService.trackScreen('UpgradeScreen');
   }, []);
 
   useEffect(() => {

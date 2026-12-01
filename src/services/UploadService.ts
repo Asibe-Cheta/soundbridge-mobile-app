@@ -2,6 +2,17 @@ import * as FileSystem from 'expo-file-system/legacy';
 import { supabase } from '../lib/supabase';
 import { config } from '../config/environment';
 import { getApiBaseUrl } from '../lib/apiClient';
+import { analyticsService } from './analytics/analyticsService';
+
+// Coarse size bucket only — never the file name or exact byte count, so the
+// 'Upload'/'started' event carries no identifying file info.
+function uploadSizeBucket(bytes: number | undefined): string {
+  if (!bytes) return 'unknown';
+  const mb = bytes / (1024 * 1024);
+  if (mb < 5) return 'under_5mb';
+  if (mb < 20) return '5_to_20mb';
+  return 'over_20mb';
+}
 
 interface UploadFile {
   uri: string;
@@ -104,6 +115,9 @@ export async function uploadAudioFile(
         error: { message: `Audio file must be less than ${sizeLimit / (1024 * 1024)}MB` },
       };
     }
+
+    // Fire-and-forget — never blocks the upload. Label is a size bucket only.
+    analyticsService.trackEvent('Upload', 'started', uploadSizeBucket(fileInfo.size));
 
     // Step 1 — Request a presigned PUT URL from the backend
     const presignBody: Record<string, unknown> = {

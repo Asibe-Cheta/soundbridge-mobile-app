@@ -430,14 +430,16 @@ function MainTabsInner() {
           name="Feed"
           component={TestFeedScreen}
           options={{ tabBarLabel: 'Feed' }}
+          listeners={{ tabPress: () => analyticsService.trackScreen('Feed') }}
         />
-        <Tab.Screen 
-          name="Discover" 
+        <Tab.Screen
+          name="Discover"
           component={DiscoverScreen}
           options={{ tabBarLabel: 'Explore' }}
+          listeners={{ tabPress: () => analyticsService.trackScreen('Discover') }}
         />
-        <Tab.Screen 
-          name="Upload" 
+        <Tab.Screen
+          name="Upload"
           component={TestUploadScreen}
           options={{
             tabBarIcon: ({ focused, color, size }) => (
@@ -462,16 +464,19 @@ function MainTabsInner() {
             ),
             tabBarLabel: 'Upload',
           }}
+          listeners={{ tabPress: () => analyticsService.trackScreen('Upload') }}
         />
-        <Tab.Screen 
-          name="Network" 
+        <Tab.Screen
+          name="Network"
           component={NetworkScreen}
           options={{ tabBarLabel: 'Connect' }}
+          listeners={{ tabPress: () => analyticsService.trackScreen('Network') }}
         />
-        <Tab.Screen 
-          name="Profile" 
+        <Tab.Screen
+          name="Profile"
           component={ProfileScreen}
           options={{ tabBarLabel: 'Profile' }}
+          listeners={{ tabPress: () => analyticsService.trackScreen('Profile') }}
         />
       </Tab.Navigator>
     </>
