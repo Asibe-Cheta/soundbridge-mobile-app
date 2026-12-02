@@ -119,3 +119,59 @@ describe('RevenueCatService.initialize retry behaviour', () => {
     expect(mockConfigure).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('RevenueCatService — configure vs getOfferings failure split', () => {
+  let now: number;
+
+  beforeEach(() => {
+    now = 1_700_000_000_000;
+    jest.spyOn(Date, 'now').mockImplementation(() => now);
+    mockConfigure.mockReset();
+    mockGetOfferings.mockReset();
+    RevenueCatService.resetInitializationState();
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  it('stays ready for non-purchase uses when configure succeeds but getOfferings fails', async () => {
+    mockConfigure.mockResolvedValueOnce(undefined);
+    mockGetOfferings.mockRejectedValueOnce(new Error('offerings network error'));
+
+    const result = await RevenueCatService.initialize('test_ios_key');
+
+    expect(result).toBe(true);
+    expect(RevenueCatService.isReady()).toBe(true);
+    expect(RevenueCatService.arePlansAvailable()).toBe(false);
+    expect(RevenueCatService.getLastInitError()).toMatchObject({
+      step: 'getOfferings',
+      message: 'offerings network error',
+    });
+  });
+
+  it('is not ready at all when configure itself fails', async () => {
+    mockConfigure.mockRejectedValueOnce(new Error('configure network error'));
+
+    const result = await RevenueCatService.initialize('test_ios_key');
+
+    expect(result).toBe(false);
+    expect(RevenueCatService.isReady()).toBe(false);
+    expect(RevenueCatService.arePlansAvailable()).toBe(false);
+    expect(mockGetOfferings).not.toHaveBeenCalled();
+    expect(RevenueCatService.getLastInitError()).toMatchObject({
+      step: 'configure',
+      message: 'configure network error',
+    });
+  });
+
+  it('arePlansAvailable() is true once offerings load successfully', async () => {
+    mockConfigure.mockResolvedValueOnce(undefined);
+    mockGetOfferings.mockResolvedValueOnce({ current: { identifier: 'default', availablePackages: [] } });
+
+    await RevenueCatService.initialize('test_ios_key');
+
+    expect(RevenueCatService.arePlansAvailable()).toBe(true);
+    expect(RevenueCatService.getLastInitError()).toBeNull();
+  });
+});

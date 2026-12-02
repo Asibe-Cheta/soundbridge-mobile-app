@@ -38,6 +38,7 @@ export default function UpgradeScreen() {
   const [currentPlan, setCurrentPlan] = useState<'free' | 'premium' | 'unlimited'>('free');
   const [currentBillingCycle, setCurrentBillingCycle] = useState<'monthly' | 'yearly' | null>(null);
   const [revenueCatProducts, setRevenueCatProducts] = useState<RevenueCatProduct[]>([]);
+  const [plansUnavailable, setPlansUnavailable] = useState(false);
 
   // Plan configurations matching RevenueCat packages
   const plans: Plan[] = subscriptionPlans;
@@ -221,11 +222,15 @@ export default function UpgradeScreen() {
 
         if (!RevenueCatService.isReady()) {
           console.warn('⚠️ RevenueCat still not ready after retry attempt');
-          Alert.alert(
-            'Connection Problem',
-            'Could not connect to the subscription service. Please check your internet connection and try again.',
-            [{ text: 'OK' }]
-          );
+          let message = 'Could not connect to the subscription service. Please check your internet connection and try again.';
+          // Admin-only diagnostic detail — never shown to ordinary users.
+          if (userProfile?.is_admin) {
+            const detail = RevenueCatService.getLastInitError();
+            if (detail) {
+              message += `\n\n[admin] ${detail.step} failed: ${detail.message}${detail.code ? ` (code ${detail.code})` : ''}${detail.underlyingErrorMessage ? `\n${detail.underlyingErrorMessage}` : ''}`;
+            }
+          }
+          Alert.alert('Connection Problem', message, [{ text: 'OK' }]);
           return;
         }
       }
@@ -234,6 +239,11 @@ export default function UpgradeScreen() {
       const products = await RevenueCatService.getAvailableProducts();
 
       console.log('📦 Products received from RevenueCat:', products.length);
+
+      // configure() succeeded (we're past isReady() above) but offerings may
+      // still have failed to load — that's "plans unavailable", not a
+      // connection problem, since the SDK itself is usable.
+      setPlansUnavailable(!RevenueCatService.arePlansAvailable());
 
       if (products.length === 0) {
         console.warn('⚠️ No products returned from RevenueCat!');
@@ -775,6 +785,24 @@ export default function UpgradeScreen() {
           </TouchableOpacity>
         </View>
 
+        {plansUnavailable && (
+          <View
+            style={[
+              styles.plansUnavailableBanner,
+              { backgroundColor: theme.colors.warningBackground, borderColor: theme.colors.warningBorder },
+            ]}
+          >
+            <Text style={[styles.plansUnavailableText, { color: theme.colors.warning }]}>
+              Live pricing is temporarily unavailable. Showing standard pricing below — your current plan and purchases are not affected.
+            </Text>
+            {userProfile?.is_admin && RevenueCatService.getLastInitError() && (
+              <Text style={[styles.plansUnavailableText, { color: theme.colors.warning, marginTop: 6, opacity: 0.8 }]}>
+                [admin] {RevenueCatService.getLastInitError()?.step} failed: {RevenueCatService.getLastInitError()?.message}
+              </Text>
+            )}
+          </View>
+        )}
+
         {/* Plan Cards */}
         <ScrollView
           horizontal
@@ -883,6 +911,18 @@ const styles = StyleSheet.create({
     padding: 6,
     marginHorizontal: 16,
     marginBottom: 30,
+  },
+  plansUnavailableBanner: {
+    marginHorizontal: 16,
+    marginBottom: 20,
+    padding: 14,
+    borderRadius: 12,
+    borderWidth: 1,
+  },
+  plansUnavailableText: {
+    ...Typography.body,
+    fontSize: 13,
+    lineHeight: 18,
   },
   billingOption: {
     flex: 1,

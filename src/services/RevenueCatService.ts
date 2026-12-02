@@ -27,18 +27,72 @@ export interface PurchaseResult {
   error?: string;
 }
 
+export interface RevenueCatInitErrorDetail {
+  step: 'configure' | 'getOfferings';
+  message: string;
+  code?: string;
+  underlyingErrorMessage?: string;
+  timestamp: number;
+}
+
 class RevenueCatService {
   private isInitialized = false;
   private initializationAttempted = false;
   private initializationFailed = false;
   private lastInitializationAttemptAt = 0;
   private currentOffering: PurchasesOffering | null = null;
+  // True once Purchases.configure() has succeeded — set independently of
+  // whether offerings subsequently load, so restore/sync/entitlement checks
+  // (which don't need offerings) aren't blocked by a getOfferings failure.
+  private offeringsFailed = false;
+  private lastInitError: RevenueCatInitErrorDetail | null = null;
 
   // Minimum time between initialization attempts after a failure, so a
   // failed init (bad network, missing API key, etc.) doesn't leave isReady()
   // stuck false for the rest of the app session, but also can't be hammered
   // into a retry loop by every screen that polls isReady().
   static readonly MIN_RETRY_GAP_MS = 30_000;
+
+  /**
+   * Record the full detail of an init-time failure (configure or
+   * getOfferings) for diagnostics — console.error gets the full object
+   * (message/code/underlyingErrorMessage), not just the default dump, and
+   * the detail is kept in memory for admin-only display in the UI.
+   */
+  private recordInitError(step: 'configure' | 'getOfferings', error: any): void {
+    const detail: RevenueCatInitErrorDetail = {
+      step,
+      message: error?.message || String(error) || 'Unknown error',
+      code: error?.code,
+      underlyingErrorMessage: error?.underlyingErrorMessage,
+      timestamp: Date.now(),
+    };
+    this.lastInitError = detail;
+    console.error(`❌ RevenueCat ${step} failed:`, {
+      message: detail.message,
+      code: detail.code,
+      underlyingErrorMessage: detail.underlyingErrorMessage,
+      rawError: error,
+    });
+  }
+
+  /**
+   * The full detail of the last configure/getOfferings failure, if any.
+   * For admin-only display — never shown to ordinary users.
+   */
+  getLastInitError(): RevenueCatInitErrorDetail | null {
+    return this.lastInitError;
+  }
+
+  /**
+   * True once offerings have loaded successfully. False both when they
+   * haven't been attempted yet and when getOfferings failed — either way,
+   * pricing/plans aren't available, which is the only thing the UI needs
+   * to know to decide whether to show plan cards.
+   */
+  arePlansAvailable(): boolean {
+    return this.isInitialized && !this.offeringsFailed && this.currentOffering !== null;
+  }
 
   /**
    * Check if running in Expo Go (where native store features aren't available)
@@ -121,25 +175,36 @@ class RevenueCatService {
 
       console.log('✅ RevenueCat configured successfully');
 
-      // Load current offering
-      await this.loadOfferings();
-
+      // configure() succeeded — the SDK itself is usable (restore, sync,
+      // entitlement checks) even if offerings below fail to load. Mark
+      // ready now, independent of the offerings outcome.
       this.isInitialized = true;
       this.initializationFailed = false;
+
+      try {
+        await this.loadOfferings();
+        this.offeringsFailed = false;
+      } catch (offeringsError: any) {
+        // Plans/pricing unavailable, but the SDK is configured and usable
+        // for everything else — do not fail the whole initialize() call.
+        this.offeringsFailed = true;
+        this.recordInitError('getOfferings', offeringsError);
+      }
+
       console.log('✅ RevenueCat initialized successfully');
       return true;
     } catch (error: any) {
       this.initializationFailed = true;
       const errorMessage = error?.message || 'Unknown error';
-      
+
       // Check if this is the Expo Go error
       if (errorMessage.includes('Expo Go') || errorMessage.includes('native store is not available')) {
         console.warn('⚠️ RevenueCat cannot initialize in Expo Go. This is expected.');
         console.warn('ℹ️ Use a development build or Test Store API Key for testing. See: https://rev.cat/sdk-test-store');
       } else {
-        console.error('❌ Failed to initialize RevenueCat:', error);
+        this.recordInitError('configure', error);
       }
-      
+
       // Don't throw - allow app to continue without RevenueCat
       return false;
     }
@@ -615,6 +680,8 @@ class RevenueCatService {
     this.initializationFailed = false;
     this.lastInitializationAttemptAt = 0;
     this.currentOffering = null;
+    this.offeringsFailed = false;
+    this.lastInitError = null;
   }
 }
 

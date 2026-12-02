@@ -1,5 +1,16 @@
 import Constants from 'expo-constants';
 
+// KNOWN ISSUE — needs cleanup (not touched here; flagged 2026-12-02):
+// EAS's production environment has two separate env vars under the exact
+// same name for each RevenueCat key — EXPO_PUBLIC_REVENUECAT_IOS_API_KEY and
+// EXPO_PUBLIC_REVENUECAT_ANDROID_API_KEY each have a PUBLIC entry (created
+// Feb 15, matches local .env) and a second SECRET-visibility entry with the
+// identical name created ~3 minutes later. The SECRET duplicates' values are
+// unreadable via `eas env:list` even with --include-sensitive — "can only be
+// accessed on EAS builder" — so it's unverified which one an actual build
+// resolves to, or whether they even match. Do not delete either without
+// confirming which one native builds actually use.
+
 type Environment = 'development' | 'staging' | 'production';
 
 interface EnvironmentConfig {
