@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from '../lib/supabase';
+import { apiFetch } from '../lib/apiClient';
 
 const REFERRAL_KEY = 'soundbridge_referral_code';
 const LEGACY_REFERRAL_KEY = 'referral_code_data';
@@ -74,10 +75,17 @@ class ReferralService {
 
   async grantInstitutionalAccess(userId: string, institution: string, accessTier = 'premium'): Promise<void> {
     try {
-      await supabase.rpc('grant_institutional_access', {
-        p_user_id: userId,
-        p_institution: institution,
-        p_access_tier: accessTier,
+      const { data: sessionData } = await supabase.auth.getSession();
+      const accessToken = sessionData?.session?.access_token;
+      if (!accessToken) {
+        console.warn('[ReferralService] grantInstitutionalAccess — no auth session, skipping');
+        return;
+      }
+
+      await apiFetch('/api/user/ensure-partner-benefits', {
+        method: 'POST',
+        accessToken,
+        body: JSON.stringify({ userId, institution, accessTier }),
       });
     } catch (err) {
       console.error('[ReferralService] grantInstitutionalAccess error:', err);

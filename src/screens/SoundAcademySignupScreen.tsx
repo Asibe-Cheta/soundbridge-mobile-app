@@ -20,6 +20,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { useAuth } from '../contexts/AuthContext';
 import { referralService } from '../services/ReferralService';
+import { apiFetch } from '../lib/apiClient';
 
 const { width, height } = Dimensions.get('window');
 
@@ -71,10 +72,20 @@ export default function SoundAcademySignupScreen() {
         );
       } else {
         // Immediate session (email confirmation disabled) — grant now
-        const { data: { user } } = await import('../lib/supabase').then(m => m.supabase.auth.getUser());
+        const { supabase } = await import('../lib/supabase');
+        const { data: { user } } = await supabase.auth.getUser();
         if (user) {
           await referralService.grantInstitutionalAccess(user.id, 'sound_academy');
         }
+        // Fire-and-forget — fails quietly, never blocks sign-up.
+        supabase.auth.getSession().then(({ data: { session } }) => {
+          if (session?.access_token) {
+            apiFetch('/api/auth/post-signup-confirm', {
+              method: 'POST',
+              accessToken: session.access_token,
+            }).catch(() => {});
+          }
+        }).catch(() => {});
         Alert.alert(
           'Welcome to SoundBridge!',
           'Your one year Premium access is now active. Complete your profile to get started.',
