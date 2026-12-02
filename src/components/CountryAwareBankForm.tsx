@@ -1275,16 +1275,14 @@ const CountryAwareBankForm: React.FC<CountryAwareBankFormProps> = ({
     );
   }
 
+  // Rendered inline inside the parent screen's own ScrollView (PaymentMethodsScreen,
+  // AddWithdrawalMethodScreen) — must NOT wrap itself in another ScrollView/KeyboardAvoidingView.
+  // A nested ScrollView with flex:1 inside a parent ScrollView has no bounded height, and on
+  // Android this component's own KeyboardAvoidingView (behavior="height") doubled up with the
+  // OS's adjustResize, clipping the bottom of the form (submit button, Cancel, Security Notice)
+  // whenever the keyboard was open.
   return (
-    <KeyboardAvoidingView
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-      style={{ flex: 1 }}
-    >
-    <ScrollView
-      style={[styles.container, { backgroundColor: theme.colors.background }]}
-      keyboardShouldPersistTaps="handled"
-      showsVerticalScrollIndicator={false}
-    >
+    <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
       {/* Location Detection Status */}
       {(detectingLocation || locationDetection) && (
         <View style={[styles.detectionContainer, { backgroundColor: theme.colors.card, borderColor: theme.colors.border }]}>
@@ -1439,14 +1437,12 @@ const CountryAwareBankForm: React.FC<CountryAwareBankFormProps> = ({
           </Text>
         </View>
       )}
-    </ScrollView>
-    </KeyboardAvoidingView>
+    </View>
   );
 };
 
 const styles = StyleSheet.create({
   container: {
-    flex: 1,
     padding: 16,
   },
   loadingContainer: {

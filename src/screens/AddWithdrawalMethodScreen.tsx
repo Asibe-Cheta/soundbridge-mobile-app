@@ -11,6 +11,8 @@ import {
   ActivityIndicator,
   Switch,
   StatusBar,
+  KeyboardAvoidingView,
+  Platform,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -495,7 +497,16 @@ export default function AddWithdrawalMethodScreen() {
           <View style={styles.placeholder} />
         </View>
 
-        <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          style={{ flex: 1 }}
+        >
+        <ScrollView
+          style={styles.content}
+          contentContainerStyle={{ paddingBottom: 140 }}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+        >
         {!isEditMode && renderMethodSelection()}
 
         {selectedMethod === 'bank_transfer' && (
@@ -559,6 +570,7 @@ export default function AddWithdrawalMethodScreen() {
           </TouchableOpacity>
         )}
       </ScrollView>
+      </KeyboardAvoidingView>
       </SafeAreaView>
     </View>
   );

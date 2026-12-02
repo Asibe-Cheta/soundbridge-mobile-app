@@ -12,6 +12,8 @@ import {
   Switch,
   Linking,
   StatusBar,
+  KeyboardAvoidingView,
+  Platform,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -689,7 +691,15 @@ export default function PaymentMethodsScreen() {
           {!bankAccount && <View style={{ width: 24 }} />}
         </View>
 
-        <ScrollView style={styles.scrollView} contentContainerStyle={{ paddingBottom: 100 }}>
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          style={{ flex: 1 }}
+        >
+        <ScrollView
+          style={styles.scrollView}
+          contentContainerStyle={{ paddingBottom: 140 }}
+          keyboardShouldPersistTaps="handled"
+        >
         {/* Account Status Section */}
         {statusDisplay && (
           <View style={[styles.card, { backgroundColor: theme.colors.surface }]}>
@@ -1052,6 +1062,7 @@ export default function PaymentMethodsScreen() {
           </Text>
         </View>
       </ScrollView>
+      </KeyboardAvoidingView>
       </SafeAreaView>
     </View>
   );
