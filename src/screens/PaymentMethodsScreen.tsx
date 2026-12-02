@@ -27,6 +27,16 @@ import { revenueService } from '../services/revenueService';
 import CountryAwareBankForm from '../components/CountryAwareBankForm';
 import { SystemTypography as Typography } from '../constants/Typography';
 
+// The bank-account save endpoint can return its error as a plain string
+// (result.error) or as an object (result.error.message) depending on which
+// validation path rejected it. `result.error?.message` alone is undefined for
+// a string, silently swallowing the real reason behind a generic fallback.
+const extractBankSaveError = (resultError: any): string | undefined => {
+  if (!resultError) return undefined;
+  if (typeof resultError === 'string') return resultError;
+  return resultError.message;
+};
+
 interface BankAccount {
   id: string;
   account_holder_name: string;
@@ -293,11 +303,12 @@ export default function PaymentMethodsScreen() {
         setIsEditing(false);
         await loadBankAccount(); // Reload to show saved data
       } else {
-        throw new Error(result.error?.message || 'Failed to save bank account');
+        console.error('❌ Bank account save rejected by API:', result.error);
+        throw new Error(extractBankSaveError(result.error) || 'Failed to save bank account');
       }
-    } catch (error) {
+    } catch (error: any) {
       console.error('Error saving bank account:', error);
-      Alert.alert('Error', 'Failed to save bank account information');
+      Alert.alert('Error', error?.message || 'Failed to save bank account information');
     } finally {
       setSaving(false);
     }
@@ -346,7 +357,8 @@ export default function PaymentMethodsScreen() {
         setIsEditing(false);
         await loadBankAccount(); // Refresh data
       } else {
-        throw new Error(result.error?.message || 'Failed to save bank account');
+        console.error('❌ Bank account save rejected by API:', result.error);
+        throw new Error(extractBankSaveError(result.error) || 'Failed to save bank account');
       }
     } catch (error: any) {
       console.error('❌ Error adding bank account:', error);
