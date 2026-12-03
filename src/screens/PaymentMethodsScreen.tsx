@@ -405,7 +405,7 @@ export default function PaymentMethodsScreen() {
       // Step 2: Create Stripe Connect account with DEFERRED onboarding
       console.log(`🏦 Creating Stripe Connect account for ${userCountry} (deferred onboarding)...`);
 
-      const result = await walletService.createStripeConnectAccount(session, userCountry, 'deferred');
+      const result = await walletService.createStripeConnectAccount(session, userCountry);
       console.log('Stripe Connect API response:', result);
 
       if (result.success) {
@@ -510,7 +510,7 @@ export default function PaymentMethodsScreen() {
       }
 
       // Create Stripe Connect account with IMMEDIATE onboarding
-      const result = await walletService.createStripeConnectAccount(session, userCountry, 'immediate');
+      const result = await walletService.createStripeConnectAccount(session, userCountry);
       console.log('Stripe Connect verification response:', result);
 
       if (result.success && result.onboardingUrl) {
@@ -543,7 +543,14 @@ export default function PaymentMethodsScreen() {
       }
     } catch (error: any) {
       console.error('Error completing verification:', error);
-      Alert.alert('Error', 'Failed to start verification process. Please try again.');
+      const friendlyByCode: Record<string, string> = {
+        COUNTRY_NOT_SET: 'We don’t have a country on file for your account yet. Please add your bank account details first.',
+        COUNTRY_NOT_SUPPORTED: 'Stripe verification isn’t available for your country yet. Please contact support.',
+      };
+      const message = (error?.code && friendlyByCode[error.code])
+        || error?.message
+        || 'Failed to start verification process. Please try again.';
+      Alert.alert('Error', message);
     } finally {
       setSaving(false);
     }

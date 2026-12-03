@@ -175,15 +175,42 @@ class WalletService {
       
       const responseText = await response.text();
       console.log(`📡 WalletService Response (${response.status}):`, responseText);
-      
+
       if (!response.ok) {
+        // The server returns plain-language error text (and sometimes a machine
+        // code, e.g. COUNTRY_NOT_SET) in the JSON body on 400s. Prefer that over
+        // the generic HTTP-status messages below — only fall back if the body
+        // isn't JSON or doesn't carry an error/message field.
+        let serverMessage: string | undefined;
+        let serverCode: string | undefined;
+        try {
+          const parsed = JSON.parse(responseText);
+          serverMessage = parsed?.error || parsed?.message;
+          serverCode = parsed?.code;
+        } catch {
+          // Not JSON — fall through to the generic HTTP-status handling below.
+        }
+        if (serverMessage) {
+          const apiError: any = new Error(serverMessage);
+          apiError.code = serverCode;
+          apiError.status = response.status;
+          apiError.isApiError = true;
+          throw apiError;
+        }
         throw new Error(`HTTP ${response.status}: ${responseText}`);
       }
-      
+
       return JSON.parse(responseText);
-    } catch (error) {
+    } catch (error: any) {
       console.error(`❌ WalletService Error for ${url}:`, error);
-      
+
+      // Server already gave us a plain-language message (and optionally a
+      // machine code) — pass it through as-is instead of overwriting it with
+      // a generic HTTP-status message below.
+      if (error?.isApiError) {
+        throw error;
+      }
+
       // Handle specific error types
       if (error instanceof Error) {
         if (error.name === 'AbortError') {
