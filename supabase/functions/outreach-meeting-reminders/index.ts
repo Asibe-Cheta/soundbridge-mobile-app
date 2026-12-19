@@ -43,9 +43,9 @@ serve(async () => {
     // Fetch all internal team push tokens
     const { data: teamMembers, error: teamErr } = await supabase
       .from('profiles')
-      .select('expo_push_token')
+      .select('expo_push_token:private_push_token')
       .eq('is_internal_team', true)
-      .not('expo_push_token', 'is', null);
+      .not('private_push_token', 'is', null);
 
     if (teamErr) throw teamErr;
     const tokens = (teamMembers ?? [])

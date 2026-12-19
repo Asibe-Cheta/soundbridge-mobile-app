@@ -346,7 +346,7 @@ serve(async (req) => {
     async function fetchExplicitUsers(userIds: string[]): Promise<EligibleUser[]> {
       const { data: profiles } = await supabase
         .from('profiles')
-        .select('id, username, expo_push_token')
+        .select('id, username, expo_push_token:private_push_token')
         .in('id', userIds);
       const { data: npRows } = await supabase
         .from('notification_preferences')
