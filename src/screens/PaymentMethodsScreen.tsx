@@ -26,6 +26,7 @@ import { currencyService } from '../services/CurrencyService';
 import { revenueService } from '../services/revenueService';
 import CountryAwareBankForm from '../components/CountryAwareBankForm';
 import { SystemTypography as Typography } from '../constants/Typography';
+import { friendlyError } from '../utils/friendlyError';
 
 // The bank-account save endpoint can return its error as a plain string
 // (result.error) or as an object (result.error.message) depending on which
@@ -308,7 +309,7 @@ export default function PaymentMethodsScreen() {
       }
     } catch (error: any) {
       console.error('Error saving bank account:', error);
-      Alert.alert('Error', error?.message || 'Failed to save bank account information');
+      Alert.alert('Error', friendlyError(error, 'Failed to save bank account. Please try again.'));
     } finally {
       setSaving(false);
     }
@@ -362,7 +363,7 @@ export default function PaymentMethodsScreen() {
       }
     } catch (error: any) {
       console.error('❌ Error adding bank account:', error);
-      Alert.alert('Error', error.message || 'Failed to add bank account. Please try again.');
+      Alert.alert('Error', friendlyError(error, 'Failed to add bank account. Please try again.'));
     }
   };
 
@@ -469,7 +470,7 @@ export default function PaymentMethodsScreen() {
         } else {
           const errorMsg = result.error || 'Failed to set up Stripe Connect account';
           console.error('Stripe Connect setup failed:', errorMsg);
-          Alert.alert('Setup Failed', errorMsg);
+          Alert.alert('Setup Failed', friendlyError({ message: errorMsg }, 'Failed to set up payouts. Please try again.'));
         }
       }
     } catch (error: any) {
@@ -539,7 +540,7 @@ export default function PaymentMethodsScreen() {
       } else {
         const errorMsg = result.error || 'Failed to start verification process';
         console.error('Verification failed:', errorMsg);
-        Alert.alert('Verification Failed', errorMsg);
+        Alert.alert('Verification Failed', friendlyError({ message: errorMsg }, 'Failed to start verification. Please try again.'));
       }
     } catch (error: any) {
       console.error('Error completing verification:', error);
@@ -548,8 +549,7 @@ export default function PaymentMethodsScreen() {
         COUNTRY_NOT_SUPPORTED: 'Stripe verification isn’t available for your country yet. Please contact support.',
       };
       const message = (error?.code && friendlyByCode[error.code])
-        || error?.message
-        || 'Failed to start verification process. Please try again.';
+        || friendlyError(error, 'Failed to start verification process. Please try again.');
       Alert.alert('Error', message);
     } finally {
       setSaving(false);
@@ -583,11 +583,11 @@ export default function PaymentMethodsScreen() {
           ]
         );
       } else {
-        Alert.alert('Error', result.error || 'Failed to reset bank account');
+        Alert.alert('Error', friendlyError({ message: result.error }, 'Failed to reset bank account. Please try again.'));
       }
     } catch (error) {
       console.error('Bank account reset error:', error);
-      Alert.alert('Reset Error', error instanceof Error ? error.message : 'Failed to reset bank account');
+      Alert.alert('Reset Error', friendlyError(error, 'Failed to reset bank account. Please try again.'));
     } finally {
       setSaving(false);
     }

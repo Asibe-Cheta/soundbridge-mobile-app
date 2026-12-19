@@ -25,6 +25,7 @@ import * as BiometricAuth from '../services/biometricAuth';
 import { loginWithTwoFactorCheck } from '../services/twoFactorAuthConfig';
 import { referralService } from '../services/ReferralService';
 import { communityEntryService } from '../services/CommunityEntryService';
+import { friendlyError } from '../utils/friendlyError';
 
 const { width, height } = Dimensions.get('window');
 
@@ -146,7 +147,7 @@ export default function AuthScreen() {
           'Verification email has been resent. Please check your inbox.'
         );
       } else {
-        Alert.alert('Error', error?.message || 'Failed to resend verification email');
+        Alert.alert('Error', friendlyError(error, 'Failed to resend verification email. Please try again.'));
       }
     } catch (err) {
       Alert.alert('Error', 'An unexpected error occurred');
@@ -195,8 +196,8 @@ export default function AuthScreen() {
         debugError('❌ Biometric login failed:', error?.message);
         // Show error with option to disable biometric login
         Alert.alert(
-          'Biometric Login Failed', 
-          error?.message || 'Could not log in with stored credentials. Your password may have changed.',
+          'Biometric Login Failed',
+          friendlyError(error, 'Could not log in with stored credentials. Your password may have changed.'),
           [
             { 
               text: 'Disable Biometric Login', 
@@ -278,7 +279,7 @@ export default function AuthScreen() {
         case 'INVALID_CREDENTIALS':
           return 'Invalid email or password.';
         default:
-          return fallbackMessage || 'An error occurred during login';
+          return friendlyError({ message: fallbackMessage }, 'An error occurred during login. Please try again.');
       }
     };
 
@@ -360,7 +361,7 @@ export default function AuthScreen() {
                         setBiometricEnabled(true);
                         Alert.alert('Success', `${biometricType} login enabled!`);
                       } else {
-                        Alert.alert('Error', result.error || 'Failed to enable biometric login');
+                        Alert.alert('Error', friendlyError({ message: result.error }, 'Failed to enable biometric login. Please try again.'));
                       }
                     },
                   },
@@ -382,7 +383,7 @@ export default function AuthScreen() {
                       if (result.success) {
                         Alert.alert('Success', `${biometricType} login credentials updated!`);
                       } else {
-                        Alert.alert('Error', result.error || 'Failed to update biometric login');
+                        Alert.alert('Error', friendlyError({ message: result.error }, 'Failed to update biometric login. Please try again.'));
                       }
                     },
                   },
@@ -462,7 +463,7 @@ export default function AuthScreen() {
       const result = await signUp(email, password, signupMetadata);
 
       if (!result.success) {
-        Alert.alert('Sign Up Failed', result.error?.message || 'An error occurred during sign up');
+        Alert.alert('Sign Up Failed', friendlyError(result.error, 'Sign up failed. Please try again.'));
       } else {
         // Referral code kept in storage until onboarding completes (complete-onboarding API)
         // Check if email verification is needed
@@ -503,7 +504,7 @@ export default function AuthScreen() {
     try {
       const { success, error } = await signInWithApple();
       if (!success && error?.message !== 'Sign in cancelled') {
-        Alert.alert('Apple Sign In Failed', error?.message || 'An error occurred during Apple sign in');
+        Alert.alert('Apple Sign In Failed', friendlyError(error, 'Apple sign-in failed. Please try again.'));
       }
     } finally {
       setIsLoading(false);
@@ -517,7 +518,7 @@ export default function AuthScreen() {
       const { success, error } = await signInWithGoogle();
       
       if (!success) {
-        Alert.alert('Google Login Failed', error?.message || 'An error occurred during Google login');
+        Alert.alert('Google Login Failed', friendlyError(error, 'Google sign-in failed. Please try again.'));
       }
       // Success is handled by auth state change
     } catch (err) {
@@ -539,7 +540,7 @@ export default function AuthScreen() {
       const { success, error } = await resetPassword(email);
       
       if (!success) {
-        Alert.alert('Reset Failed', error?.message || 'Failed to send reset email');
+        Alert.alert('Reset Failed', friendlyError(error, 'Failed to send reset email. Please try again.'));
       } else {
         Alert.alert(
           'Reset Email Sent', 
