@@ -322,7 +322,7 @@ serve(async (req) => {
   // Fetch all premium/unlimited creators with their profile data
   const { data: creators, error } = await supabase
     .from('profiles')
-    .select('id, genres, location, expo_push_token, onboarding_user_type')
+    .select('id, genres, location, expo_push_token:private_push_token, onboarding_user_type')
     .in('subscription_tier', ['premium', 'unlimited'])
     .eq('role', 'creator')
 

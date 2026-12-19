@@ -126,9 +126,9 @@ serve(async (req) => {
     // Fetch push tokens for matching users
     const { data: profiles } = await supabase
       .from('profiles')
-      .select('id, expo_push_token')
+      .select('id, expo_push_token:private_push_token')
       .in('id', matchingUserIds)
-      .not('expo_push_token', 'is', null)
+      .not('private_push_token', 'is', null)
 
     if (!profiles?.length) {
       return new Response(JSON.stringify({ matched: 0, reason: 'No push tokens' }), {

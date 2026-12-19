@@ -73,8 +73,8 @@ serve(async (req) => {
     // eligibility logic as send-vote-campaign.
     const { data: candidates, error: candidatesError } = await supabase
       .from('profiles')
-      .select('id, expo_push_token')
-      .not('expo_push_token', 'is', null);
+      .select('id, expo_push_token:private_push_token')
+      .not('private_push_token', 'is', null);
 
     if (candidatesError) {
       return json({ success: false, error: candidatesError.message }, 500);
