@@ -21,6 +21,7 @@ import { Session } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
 import { config } from '../config/environment';
 import type { ContentType } from '../types/paid-content';
+import { friendlyError, isNetworkError } from '../utils/friendlyError';
 
 interface PurchaseModalProps {
   visible: boolean;
@@ -121,12 +122,26 @@ export default function PurchaseModal({
         throw new Error(initError.message);
       }
 
-      const { error } = await presentPaymentSheet();
+      let presentResult: { error?: any };
+      try {
+        presentResult = await presentPaymentSheet();
+      } catch (sheetError: any) {
+        // The SDK call itself broke — we genuinely don't know whether Stripe
+        // completed the charge before it did, so don't suggest paying again.
+        console.error('❌ presentPaymentSheet threw:', sheetError);
+        Alert.alert('Payment Status Unknown', "We couldn't confirm your payment. Please check your purchases before trying again.");
+        return;
+      }
 
+      const { error } = presentResult;
       if (error) {
         if (error.code === 'Canceled') return;
         console.error('❌ Payment failed:', error);
-        Alert.alert('Payment Failed', error.message);
+        if (isNetworkError(error)) {
+          Alert.alert('Payment Status Unknown', "We couldn't confirm your payment. Please check your purchases before trying again.");
+        } else {
+          Alert.alert('Payment Failed', friendlyError(error, 'Your payment was declined. Please check your card details and try again.'));
+        }
         return;
       }
 
@@ -148,7 +163,7 @@ export default function PurchaseModal({
       );
     } catch (error: any) {
       console.error('❌ Purchase error:', error);
-      Alert.alert('Purchase Failed', error.message || 'An error occurred. Please try again.');
+      Alert.alert('Purchase Failed', friendlyError(error, 'Something went wrong before your payment could be processed. Please try again.'));
     } finally {
       setLoading(false);
     }

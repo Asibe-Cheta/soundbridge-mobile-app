@@ -34,6 +34,7 @@ import EventShareSheet from '../components/EventShareSheet';
 import EventAnalyticsCard from '../components/EventAnalyticsCard';
 import WhosComingVisualization from '../components/WhosComingVisualization';
 import eventCheckinService, { EventCheckin, CheckinStatus } from '../services/EventCheckinService';
+import { friendlyError, isNetworkError } from '../utils/friendlyError';
 
 interface Event {
   id: string;
@@ -427,11 +428,25 @@ export default function EventDetailsScreen() {
       }
 
       // Present payment sheet
-      const { error: presentError } = await presentPaymentSheet();
+      let presentResult: { error?: any };
+      try {
+        presentResult = await presentPaymentSheet();
+      } catch (sheetError: any) {
+        // The SDK call itself broke — we genuinely don't know whether Stripe
+        // completed the charge before it did, so don't suggest paying again.
+        console.error('❌ presentPaymentSheet threw:', sheetError);
+        Alert.alert('Payment Status Unknown', "We couldn't confirm your payment. Please check your purchases before trying again.");
+        return;
+      }
 
+      const { error: presentError } = presentResult;
       if (presentError) {
         if (presentError.code !== 'Canceled') {
           console.error('❌ Error presenting payment sheet:', presentError);
+          if (isNetworkError(presentError)) {
+            Alert.alert('Payment Status Unknown', "We couldn't confirm your payment. Please check your purchases before trying again.");
+            return;
+          }
           throw new Error(presentError.message);
         }
         console.log('⚠️ Payment canceled by user');
@@ -440,30 +455,37 @@ export default function EventDetailsScreen() {
 
       console.log('✅ Payment confirmed, confirming purchase...');
 
-      // Confirm purchase — the server derives the real ticket amount/currency from the
-      // PaymentIntent itself (including GHS display values via its metadata), ignoring
-      // whatever is sent here, so these are just the USD-charge values for logging/back-compat.
-      const ticket = await EventTicketService.confirmTicketPurchase(
-        paymentIntentId,
-        event.id,
-        1,
-        amount,
-        currency
-      );
+      // The Stripe charge has gone through from here on — any failure below must
+      // never suggest paying again, since that risks a duplicate charge.
+      try {
+        // Confirm purchase — the server derives the real ticket amount/currency from the
+        // PaymentIntent itself (including GHS display values via its metadata), ignoring
+        // whatever is sent here, so these are just the USD-charge values for logging/back-compat.
+        const ticket = await EventTicketService.confirmTicketPurchase(
+          paymentIntentId,
+          event.id,
+          1,
+          amount,
+          currency
+        );
 
-      console.log('🎟️ Ticket purchased:', ticket.ticket_code);
+        console.log('🎟️ Ticket purchased:', ticket.ticket_code);
 
-      navigation.navigate('TicketConfirmation' as never, {
-        ticket,
-        eventTitle: event.title,
-        eventDate: event.event_date,
-        eventLocation: event.location,
-        eventVenue: event.venue,
-      } as never);
-      loadUserTickets();
+        navigation.navigate('TicketConfirmation' as never, {
+          ticket,
+          eventTitle: event.title,
+          eventDate: event.event_date,
+          eventLocation: event.location,
+          eventVenue: event.venue,
+        } as never);
+        loadUserTickets();
+      } catch (confirmError) {
+        console.error('❌ Ticket confirm-after-charge error:', confirmError);
+        Alert.alert('Payment Status Unknown', "We couldn't confirm your ticket. Please check your purchases before trying again.");
+      }
     } catch (error: any) {
       console.error('❌ Error purchasing ticket:', error);
-      Alert.alert('Purchase Failed', error.message || 'Failed to purchase ticket. Please try again.');
+      Alert.alert('Purchase Failed', friendlyError(error, 'Failed to purchase ticket. Please try again.'));
     } finally {
       setPurchasingTicket(false);
     }
@@ -568,7 +590,7 @@ export default function EventDetailsScreen() {
               );
             } catch (error: any) {
               console.error('❌ Error deleting event:', error);
-              Alert.alert('Error', error.message || 'Failed to delete event. Please try again.');
+              Alert.alert('Error', friendlyError(error, 'Failed to delete event. Please try again.'));
             } finally {
               setDeleting(false);
             }

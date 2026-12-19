@@ -24,6 +24,7 @@ import { gigRatingService } from '../services/GigRatingService';
 import { SystemTypography as Typography } from '../constants/Typography';
 import BackButton from '../components/BackButton';
 import * as Haptics from 'expo-haptics';
+import { friendlyError, isNetworkError } from '../utils/friendlyError';
 
 type RouteParams = {
   OpportunityProject: { projectId: string };
@@ -188,15 +189,28 @@ export default function OpportunityProjectScreen() {
       });
 
       if (initError) {
-        Alert.alert('Payment Error', initError.message);
+        Alert.alert('Payment Error', friendlyError(initError, 'Could not set up payment. Please try again.'));
         return;
       }
 
-      const { error: presentError } = await presentPaymentSheet();
+      let presentResult: { error?: any };
+      try {
+        presentResult = await presentPaymentSheet();
+      } catch (sheetError: any) {
+        // The SDK call itself broke — we genuinely don't know whether Stripe
+        // completed the charge before it did, so don't suggest paying again.
+        Alert.alert('Payment Status Unknown', "We couldn't confirm your payment. Please check your purchases before trying again.");
+        return;
+      }
 
+      const { error: presentError } = presentResult;
       if (presentError) {
         if (presentError.code !== 'Canceled') {
-          Alert.alert('Payment Failed', presentError.message);
+          if (isNetworkError(presentError)) {
+            Alert.alert('Payment Status Unknown', "We couldn't confirm your payment. Please check your purchases before trying again.");
+          } else {
+            Alert.alert('Payment Failed', friendlyError(presentError, 'Your payment was declined. Please check your card details and try again.'));
+          }
         }
         return;
       }
@@ -221,7 +235,7 @@ export default function OpportunityProjectScreen() {
         [{ text: 'OK', onPress: () => navigation.goBack() }]
       );
     } catch (error: any) {
-      Alert.alert('Payment Error', error.message || 'Failed to process payment. Please try again.');
+      Alert.alert('Payment Error', friendlyError(error, 'Failed to process payment. Please try again.'));
     } finally {
       setPaymentLoading(false);
     }
@@ -245,7 +259,7 @@ export default function OpportunityProjectScreen() {
               Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
               Alert.alert('Project Active!', 'The project is now active. Get to work and mark it delivered when done.');
             } catch (error: any) {
-              Alert.alert('Error', error.message || 'Failed to accept agreement.');
+              Alert.alert('Error', friendlyError(error, 'Failed to accept agreement. Please try again.'));
             } finally {
               setActionLoading(false);
             }
@@ -271,7 +285,7 @@ export default function OpportunityProjectScreen() {
               Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
               navigation.goBack();
             } catch (error: any) {
-              Alert.alert('Error', error.message || 'Failed to decline agreement.');
+              Alert.alert('Error', friendlyError(error, 'Failed to decline agreement. Please try again.'));
             } finally {
               setActionLoading(false);
             }
@@ -296,7 +310,7 @@ export default function OpportunityProjectScreen() {
               Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
               loadProject();
             } catch (error: any) {
-              Alert.alert('Error', error.message || 'Failed to mark as delivered.');
+              Alert.alert('Error', friendlyError(error, 'Failed to mark as delivered. Please try again.'));
             } finally {
               setActionLoading(false);
             }
@@ -321,7 +335,7 @@ export default function OpportunityProjectScreen() {
               Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
               loadProject();
             } catch (error: any) {
-              Alert.alert('Error', error.message || 'Failed to confirm delivery.');
+              Alert.alert('Error', friendlyError(error, 'Failed to confirm delivery. Please try again.'));
             } finally {
               setActionLoading(false);
             }

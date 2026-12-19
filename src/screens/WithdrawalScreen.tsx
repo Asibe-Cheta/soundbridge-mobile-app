@@ -23,6 +23,7 @@ import { currencyService } from '../services/CurrencyService';
 import { payoutService, PayoutEligibility, CreatorRevenue } from '../services/PayoutService';
 import { revenueService, BankAccount } from '../services/revenueService';
 import { SystemTypography as Typography } from '../constants/Typography';
+import { friendlyError } from '../utils/friendlyError';
 
 interface WithdrawalMethodOption {
   type: 'bank_transfer' | 'paypal' | 'crypto' | 'prepaid_card';
@@ -235,15 +236,15 @@ export default function WithdrawalScreen() {
         } else {
           Alert.alert(
             'Processing Error',
-            processResult.error || 'Withdrawal was submitted but processing failed. Please contact support.'
+            friendlyError({ message: processResult.error }, 'Withdrawal was submitted but processing failed. Please contact support.')
           );
         }
       } else {
-        Alert.alert('Withdrawal Failed', withdrawalResult.message || 'Failed to submit withdrawal request');
+        Alert.alert('Withdrawal Failed', friendlyError({ message: withdrawalResult.message }, 'Failed to submit withdrawal request. Please try again.'));
       }
     } catch (error) {
       console.error('Error processing withdrawal:', error);
-      Alert.alert('Error', error instanceof Error ? error.message : 'Failed to process withdrawal');
+      Alert.alert('Error', friendlyError(error, 'Failed to process withdrawal. Please try again.'));
     } finally {
       setSubmitting(false);
     }
@@ -308,7 +309,7 @@ export default function WithdrawalScreen() {
           ]
         );
       } else {
-        Alert.alert('Payout Failed', result.error || 'Failed to submit payout request. Please try again.');
+        Alert.alert('Payout Failed', friendlyError({ message: result.error }, 'Failed to submit payout request. Please try again.'));
       }
     } catch (error) {
       console.error('Error processing payout:', error);

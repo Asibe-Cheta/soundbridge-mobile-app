@@ -21,6 +21,7 @@ import { payoutService } from '../services/PayoutService';
 import type { PayoutEligibility } from '../services/PayoutService';
 import { revenueService } from '../services/revenueService';
 import { SystemTypography as Typography } from '../constants/Typography';
+import { friendlyError } from '../utils/friendlyError';
 
 // Currencies routed through Fincra (African payout rail)
 const FINCRA_CURRENCIES = new Set(['NGN', 'GHS', 'KES', 'ZAR', 'TZS', 'UGX']);
@@ -136,7 +137,7 @@ export default function RequestPayoutScreen() {
         throw new Error(result.error || 'Failed to request payout');
       }
     } catch (error: any) {
-      Alert.alert('Error', error.message || 'Failed to request payout');
+      Alert.alert('Error', friendlyError(error, 'Failed to request payout. Please try again.'));
     } finally {
       setRequesting(false);
     }

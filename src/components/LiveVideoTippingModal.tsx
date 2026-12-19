@@ -28,6 +28,7 @@ import { useStripe } from '@stripe/stripe-react-native';
 import { useTheme } from '../contexts/ThemeContext';
 import { useAuth } from '../contexts/AuthContext';
 import { createTip, confirmTip } from '../services/TipService';
+import { friendlyError, isNetworkError } from '../utils/friendlyError';
 
 const SCREEN_HEIGHT = Dimensions.get('window').height;
 
@@ -147,33 +148,54 @@ export default function LiveVideoTippingModal({
       }
 
       setProcessingMessage('Confirming payment...');
-      const { error: presentError } = await presentPaymentSheet();
+      let presentResult: { error?: any };
+      try {
+        presentResult = await presentPaymentSheet();
+      } catch (sheetError: any) {
+        // The SDK call itself broke — we genuinely don't know whether Stripe
+        // completed the charge before it did, so don't suggest tipping again.
+        console.error('❌ presentPaymentSheet threw:', sheetError);
+        Alert.alert('Payment Status Unknown', "We couldn't confirm your tip. Please check your purchases before trying again.", [{ text: 'OK' }]);
+        return;
+      }
 
+      const { error: presentError } = presentResult;
       if (presentError) {
         if (presentError.code === 'Canceled') return;
+        if (isNetworkError(presentError)) {
+          Alert.alert('Payment Status Unknown', "We couldn't confirm your tip. Please check your purchases before trying again.", [{ text: 'OK' }]);
+          return;
+        }
         throw new Error(presentError.localizedMessage || presentError.message || 'Payment failed.');
       }
 
+      // The Stripe charge has gone through from here on — any failure below must
+      // never suggest tipping again, since that risks a duplicate charge.
       setProcessingMessage('Finalizing tip...');
-      const confirmResponse = await confirmTip(session, createResponse.paymentIntentId);
-      if (!confirmResponse?.success) {
-        throw new Error(confirmResponse?.message || 'Failed to confirm tip payment.');
+      try {
+        const confirmResponse = await confirmTip(session, createResponse.paymentIntentId);
+        if (!confirmResponse?.success) {
+          throw new Error(confirmResponse?.message || 'Failed to confirm tip payment.');
+        }
+
+        const platformFee = typeof createResponse.platformFee === 'number' ? createResponse.platformFee : amount * 0.15;
+        const creatorEarnings = typeof createResponse.creatorEarnings === 'number' ? createResponse.creatorEarnings : amount * 0.85;
+
+        resetForm();
+        onClose();
+
+        Alert.alert(
+          'Tip Sent! 🎉',
+          `You tipped $${amount.toFixed(2)} to ${creatorName}.\nCreator receives: $${creatorEarnings.toFixed(2)}\nPlatform fee: $${platformFee.toFixed(2)}`,
+          [{ text: 'OK' }]
+        );
+      } catch (confirmError) {
+        console.error('❌ Tip confirm-after-charge error:', confirmError);
+        Alert.alert('Payment Status Unknown', "We couldn't confirm your tip. Please check your purchases before trying again.", [{ text: 'OK' }]);
       }
-
-      const platformFee = typeof createResponse.platformFee === 'number' ? createResponse.platformFee : amount * 0.15;
-      const creatorEarnings = typeof createResponse.creatorEarnings === 'number' ? createResponse.creatorEarnings : amount * 0.85;
-
-      resetForm();
-      onClose();
-
-      Alert.alert(
-        'Tip Sent! 🎉',
-        `You tipped $${amount.toFixed(2)} to ${creatorName}.\nCreator receives: $${creatorEarnings.toFixed(2)}\nPlatform fee: $${platformFee.toFixed(2)}`,
-        [{ text: 'OK' }]
-      );
     } catch (error) {
       console.error('❌ Live video tip error:', error);
-      Alert.alert('Tip Failed', error instanceof Error ? error.message : 'Failed to send tip. Please try again.', [{ text: 'OK' }]);
+      Alert.alert('Tip Failed', friendlyError(error, 'Failed to send tip. Please try again.'), [{ text: 'OK' }]);
     } finally {
       setLoading(false);
       setProcessingMessage(null);
