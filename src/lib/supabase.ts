@@ -619,49 +619,10 @@ export const dbHelpers = {
 
       if (error) throw error;
 
-      // 🔔 Trigger instant push notification for the message
-      // This ensures the recipient gets notified immediately even if app is backgrounded
-      if (data?.id) {
-        this.triggerInstantMessagePush(data.id).catch(err => {
-          console.warn('⚠️ Failed to trigger instant push (non-blocking):', err);
-        });
-      }
-
       return { data, error: null };
     } catch (error) {
       console.error('Error sending message:', error);
       return { data: null, error };
-    }
-  },
-
-  // 🔔 Trigger instant push notification for a message
-  // This calls the backend API to send push notification immediately
-  async triggerInstantMessagePush(messageId: string) {
-    try {
-      const { data: { session } } = await supabase.auth.getSession();
-      if (!session?.access_token) {
-        console.log('⚠️ No session for instant push - skipping');
-        return;
-      }
-
-      const response = await fetch(`${config.apiUrl}/notifications/message`, {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${session.access_token}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ messageId }),
-      });
-
-      if (response.ok) {
-        console.log('✅ Instant message push triggered for:', messageId);
-      } else {
-        const errorText = await response.text();
-        console.warn('⚠️ Instant push API error:', response.status, errorText);
-      }
-    } catch (error) {
-      console.warn('⚠️ Failed to trigger instant message push:', error);
-      // Non-blocking - don't throw, cron fallback will handle it
     }
   },
 

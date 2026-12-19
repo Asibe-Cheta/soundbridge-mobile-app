@@ -19,6 +19,7 @@ import {
   Clipboard,
 } from 'react-native';
 import Swipeable from 'react-native-gesture-handler/Swipeable';
+import * as Crypto from 'expo-crypto';
 import VerifiedAvatar from '../components/VerifiedAvatar';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -27,6 +28,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { useTheme } from '../contexts/ThemeContext';
 import { dbHelpers, supabase } from '../lib/supabase';
 import { useOnlinePresence } from '../hooks/useOnlinePresence';
+import { friendlyError, isNetworkError } from '../utils/friendlyError';
 
 const { height: SCREEN_H } = Dimensions.get('window');
 
@@ -156,6 +158,11 @@ export default function ChatScreen({ navigation, route }: ChatScreenProps) {
   const readStatusSubscriptionRef = useRef<any>(null);
   const swipeableRefs = useRef<Map<string, Swipeable | null>>(new Map());
   const inputRef = useRef<TextInput>(null);
+
+  // Client-generated id for the message currently being sent, so a retry after a
+  // network error reuses it instead of creating a duplicate on the server.
+  const pendingSendIdRef = useRef<string | null>(null);
+  const pendingSendSignatureRef = useRef<string | null>(null);
 
   // ─── Presence helpers ────────────────────────────────────────────────────────
   const formatLastSeen = (date: Date | null): string => {
@@ -289,51 +296,94 @@ export default function ChatScreen({ navigation, route }: ChatScreenProps) {
   };
 
   // ─── Send ────────────────────────────────────────────────────────────────────
+  const MESSAGE_SELECT = `
+    id, sender_id, recipient_id, content, message_type, is_read, read_at, created_at,
+    sender:profiles!messages_sender_id_fkey(id, username, display_name, avatar_url, role),
+    recipient:profiles!messages_recipient_id_fkey(id, username, display_name, avatar_url, role)
+  `;
+
+  const insertMessage = (id: string, recipientId: string, content: string, messageType: string) =>
+    supabase
+      .from('messages')
+      .insert({ id, sender_id: user!.id, recipient_id: recipientId, content, message_type: messageType, is_read: false })
+      .select(MESSAGE_SELECT)
+      .single();
+
+  const fetchMessageById = (id: string) =>
+    supabase.from('messages').select(MESSAGE_SELECT).eq('id', id).single();
+
   const sendMessage = async () => {
     if (!messageText.trim() || !user || !session) return;
+
+    const [userId1, userId2] = conversationId.split('_');
+    const recipientId = userId1 === user.id ? userId2 : userId1;
+    const trimmedText = messageText.trim();
+    const replyId = replyingTo?.id ?? null;
+
+    let content = trimmedText;
+    const messageType = 'text';
+
+    if (replyingTo) {
+      const replyContent = replyingTo.message_type === 'reply'
+        ? (parseReplyContent(replyingTo.content, 'reply')?.text ?? replyingTo.content)
+        : replyingTo.content;
+      content = JSON.stringify({
+        replyTo: {
+          content: replyContent.length > 120 ? replyContent.slice(0, 120) + '…' : replyContent,
+          senderName: replyingTo.sender?.display_name ?? 'SoundBridge',
+        },
+        text: trimmedText,
+      });
+    }
+
+    // Reuse the pending id on retry (same text + same reply target); only mint a
+    // fresh one when what's being sent has actually changed.
+    const signature = `${trimmedText}::${replyId ?? ''}`;
+    if (!pendingSendIdRef.current || pendingSendSignatureRef.current !== signature) {
+      pendingSendIdRef.current = Crypto.randomUUID();
+      pendingSendSignatureRef.current = signature;
+    }
+    const messageId = pendingSendIdRef.current;
+
     try {
       setSending(true);
-      const [userId1, userId2] = conversationId.split('_');
-      const recipientId = userId1 === user.id ? userId2 : userId1;
 
-      let content = messageText.trim();
-      let messageType = 'text';
+      let { data, error }: { data: any; error: any } = await insertMessage(messageId, recipientId, content, messageType);
 
-      if (replyingTo) {
-        messageType = 'text';
-        const replyContent = replyingTo.message_type === 'reply'
-          ? (parseReplyContent(replyingTo.content, 'reply')?.text ?? replyingTo.content)
-          : replyingTo.content;
-        content = JSON.stringify({
-          replyTo: {
-            content: replyContent.length > 120 ? replyContent.slice(0, 120) + '…' : replyContent,
-            senderName: replyingTo.sender?.display_name ?? 'SoundBridge',
-          },
-          text: messageText.trim(),
-        });
-        setReplyingTo(null);
+      if (error?.code === '23505') {
+        // Already saved from an earlier attempt whose response we lost — treat as sent.
+        ({ data, error } = await fetchMessageById(messageId));
+      } else if (error && isNetworkError(error)) {
+        ({ data, error } = await insertMessage(messageId, recipientId, content, messageType));
+        if (error?.code === '23505') {
+          ({ data, error } = await fetchMessageById(messageId));
+        }
       }
 
-      const { data, error } = await supabase
-        .from('messages')
-        .insert({ sender_id: user.id, recipient_id: recipientId, content, message_type: messageType, is_read: false })
-        .select(`
-          id, sender_id, recipient_id, content, message_type, is_read, read_at, created_at,
-          sender:profiles!messages_sender_id_fkey(id, username, display_name, avatar_url, role),
-          recipient:profiles!messages_recipient_id_fkey(id, username, display_name, avatar_url, role)
-        `)
-        .single();
       if (error) throw error;
+
       if (data) {
-        setMessages(prev => [...prev, data]);
+        setMessages(prev => (prev.some(m => m.id === data.id) ? prev : [...prev, data]));
         setMessageText('');
+        setReplyingTo(null);
+        pendingSendIdRef.current = null;
+        pendingSendSignatureRef.current = null;
         setTimeout(() => flatListRef.current?.scrollToEnd({ animated: true }), 100);
-        dbHelpers.triggerInstantMessagePush(data.id).catch(() => {});
       }
     } catch (err: any) {
-      const msg = err?.message ?? err?.error_description ?? JSON.stringify(err);
-      console.error('❌ sendMessage error:', msg, err);
-      Alert.alert('Error', `Failed to send message.\n${msg}`);
+      console.error('❌ sendMessage error:', err?.message ?? err, err);
+      if (isNetworkError(err)) {
+        Alert.alert(
+          'Message not sent',
+          'Your connection seems weak. Your message is still here, so you can try again.',
+          [
+            { text: 'Cancel', style: 'cancel' },
+            { text: 'Try again', onPress: () => sendMessage() },
+          ]
+        );
+      } else {
+        Alert.alert('Message not sent', 'Something went wrong. Please try again in a moment.');
+      }
     } finally {
       setSending(false);
     }
@@ -378,7 +428,7 @@ export default function ChatScreen({ navigation, route }: ChatScreenProps) {
       .eq('sender_id', user!.id);
     if (error) {
       console.error('❌ edit error:', error.message);
-      Alert.alert('Error', `Failed to edit message: ${error.message}`);
+      Alert.alert('Error', "We couldn't save your edit. Please try again.");
     }
   };
 
@@ -395,7 +445,7 @@ export default function ChatScreen({ navigation, route }: ChatScreenProps) {
       .eq('sender_id', user!.id);
     if (error) {
       console.error('❌ delete-for-everyone error:', error.message);
-      Alert.alert('Error', `Failed to delete message: ${error.message}`);
+      Alert.alert('Error', "We couldn't delete this message. Please try again.");
     }
   };
 
@@ -490,18 +540,20 @@ export default function ChatScreen({ navigation, route }: ChatScreenProps) {
       const replyData = parseReplyContent(forwardMessage.content);
       const rawText = replyData ? replyData.text : isForwardedContent(forwardMessage.content) ? getForwardedText(forwardMessage.content) : forwardMessage.content;
       const content = JSON.stringify({ forwarded: true, text: rawText });
-      await supabase.from('messages').insert({
+      const { error } = await supabase.from('messages').insert({
         sender_id: user.id,
         recipient_id: recipientId,
         content,
         message_type: 'text',
         is_read: false,
       });
+      if (error) throw error;
       setShowForwardModal(false);
       setForwardMessage(null);
       Alert.alert('Forwarded', `Message sent to ${targetUser.display_name}`);
-    } catch {
-      Alert.alert('Error', 'Failed to forward message.');
+    } catch (err: any) {
+      console.error('❌ sendForward error:', err?.message ?? err, err);
+      Alert.alert('Message not sent', friendlyError(err, 'Failed to forward message. Please try again.'));
     } finally {
       setForwardSending(false);
     }
