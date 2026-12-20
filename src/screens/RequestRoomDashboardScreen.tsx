@@ -27,6 +27,14 @@ const PURPLE = '#7C3AED';
 const PURPLE_DARK = '#6D28D9';
 const SESSION_BASE_URL = 'https://soundbridge.live/request';
 
+// request_room_requests.tip_amount is the full amount the fan paid, before
+// the platform fee; wallet_transactions.amount for a tip is already the
+// creator's post-fee share. The "Earned" stat below must use the same basis
+// in both the primary (table) and fallback (wallet) load paths, so gross
+// tip_amount values are converted here before being summed.
+const PLATFORM_FEE_PCT = 0.15;
+const toCreatorEarnings = (grossTipAmount: number) => grossTipAmount * (1 - PLATFORM_FEE_PCT);
+
 interface RequestRoomSession {
   id: string;
   creator_id: string;
@@ -60,7 +68,8 @@ export default function RequestRoomDashboardScreen({ route, navigation }: any) {
   const { session: authSession } = useAuth();
 
   const [requests, setRequests] = useState<RequestRoomRequest[]>([]);
-  const [totalEarned, setTotalEarned] = useState(0);
+  const [totalEarned, setTotalEarned] = useState(0); // post-fee, for the "Earned" stat
+  const [totalGrossTips, setTotalGrossTips] = useState(0); // pre-fee, for total_tips_collected
   const [isEnding, setIsEnding] = useState(false);
   const [showQR, setShowQR] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -123,8 +132,9 @@ export default function RequestRoomDashboardScreen({ route, navigation }: any) {
 
     if (data && data.length > 0) {
       setRequests(data);
-      const total = data.reduce((sum: number, r: RequestRoomRequest) => sum + r.tip_amount, 0);
+      const total = data.reduce((sum: number, r: RequestRoomRequest) => sum + toCreatorEarnings(r.tip_amount), 0);
       setTotalEarned(total);
+      setTotalGrossTips(data.reduce((sum: number, r: RequestRoomRequest) => sum + r.tip_amount, 0));
       return;
     }
 
@@ -132,6 +142,8 @@ export default function RequestRoomDashboardScreen({ route, navigation }: any) {
     // The wallet records every tip including request room tips (description:
     // "Request Room tip: {song_request}"), and is the proven source of truth.
     // This covers sessions where request_room_requests wasn't yet populated.
+    // tx.amount here is already the post-fee creator share, so it's summed
+    // as-is (no toCreatorEarnings conversion) to match the total above.
     if (!authSession) return;
     try {
       const walletData = await walletService.getWalletTransactionsSafe(authSession, 100, 0);
@@ -154,6 +166,9 @@ export default function RequestRoomDashboardScreen({ route, navigation }: any) {
         setRequests(mapped);
         const total = sessionTips.reduce((sum, tx) => sum + tx.amount, 0);
         setTotalEarned(total);
+        // tx.amount is post-fee; reconstruct the pre-fee amount fans actually paid
+        // so total_tips_collected stays on the same (gross) basis at session end.
+        setTotalGrossTips(sessionTips.reduce((sum, tx) => sum + tx.amount / (1 - PLATFORM_FEE_PCT), 0));
       }
     } catch (e) {
       console.error('Wallet fallback failed:', e);
@@ -174,7 +189,8 @@ export default function RequestRoomDashboardScreen({ route, navigation }: any) {
         (payload) => {
           const newRequest = payload.new as RequestRoomRequest;
           setRequests((prev) => [newRequest, ...prev]);
-          setTotalEarned((prev) => prev + newRequest.tip_amount);
+          setTotalEarned((prev) => prev + toCreatorEarnings(newRequest.tip_amount));
+          setTotalGrossTips((prev) => prev + newRequest.tip_amount);
           triggerTipAnimation(newRequest.tipper_name, newRequest.tip_amount);
         }
       )
@@ -247,7 +263,7 @@ export default function RequestRoomDashboardScreen({ route, navigation }: any) {
                 .update({
                   status: 'ended',
                   ended_at: new Date().toISOString(),
-                  total_tips_collected: totalEarned,
+                  total_tips_collected: totalGrossTips,
                   total_requests_received: requests.length,
                 })
                 .eq('id', sessionId);
