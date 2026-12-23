@@ -1955,43 +1955,6 @@ export const dbHelpers = {
    * End a live session (host only)
    * Updates session status to 'ended' and sets end time
    */
-  /**
-   * End any live session as an admin (bypasses creator_id ownership check).
-   * Requires the calling user to have is_admin = true on their profile (enforced by RLS).
-   */
-  async adminEndLiveSession(sessionId: string) {
-    try {
-      console.log('🛑 [Admin] Ending live session:', sessionId);
-
-      const { error: updateError } = await supabase
-        .from('live_sessions')
-        .update({
-          status: 'ended',
-          end_time: new Date().toISOString(),
-        })
-        .eq('id', sessionId);
-
-      if (updateError) throw updateError;
-
-      // Mark all active participants as left
-      const { error: participantsError } = await supabase
-        .from('live_session_participants')
-        .update({ left_at: new Date().toISOString() })
-        .eq('session_id', sessionId)
-        .is('left_at', null);
-
-      if (participantsError) {
-        console.warn('⚠️ [Admin] Error updating participants on session end:', participantsError);
-      }
-
-      console.log('✅ [Admin] Live session ended successfully');
-      return { success: true, error: null };
-    } catch (error) {
-      console.error('❌ [Admin] Error ending live session:', error);
-      return { success: false, error };
-    }
-  },
-
   async endLiveSession(sessionId: string, creatorId: string) {
     try {
       console.log('🔴 Ending live session:', sessionId);

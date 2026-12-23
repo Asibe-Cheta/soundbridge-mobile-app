@@ -11,6 +11,10 @@ import { useTheme } from '../contexts/ThemeContext';
 import { useAuth } from '../contexts/AuthContext';
 import { supabase } from '../lib/supabase';
 import { SystemTypography as Typography } from '../constants/Typography';
+import { AdminApiService, AdminMfaRequiredError } from '../services/AdminApiService';
+import { useAdminMfa } from '../hooks/useAdminMfa';
+import AdminMfaCodeModal from '../components/AdminMfaCodeModal';
+import { friendlyError } from '../utils/friendlyError';
 
 interface DistributionRequest {
   id: string;
@@ -58,6 +62,7 @@ export default function AdminDistributionScreen() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [markingLive, setMarkingLive] = useState<string | null>(null);
+  const { mfaVisible, mfaError, mfaSubmitting, runWithMfa, submitMfaCode, cancelMfa } = useAdminMfa();
 
   // Month stats derived from data
   const now = new Date();
@@ -98,29 +103,21 @@ export default function AdminDistributionScreen() {
           onPress: async () => {
             setMarkingLive(req.id);
             try {
+              const result = await runWithMfa(() => AdminApiService.markDistributionRequestLive(req.id));
+
               const now = new Date().toISOString();
-              const { error: updateErr } = await supabase
-                .from('distribution_requests')
-                .update({ track_status: 'live', track_went_live_at: now })
-                .eq('id', req.id);
-              if (updateErr) throw updateErr;
-
-              // Push notification to creator
-              await supabase.from('notifications').insert({
-                user_id: req.creator_id,
-                type: 'distribution_live',
-                title: 'Your track is live',
-                body: `${req.track_title} is now available on Spotify, Apple Music and major streaming platforms.`,
-                data: { request_id: req.id, track_id: req.track_id },
-                read: false,
-              });
-
               setRequests(prev =>
                 prev.map(r => r.id === req.id ? { ...r, track_status: 'live', track_went_live_at: now } : r)
               );
-              Alert.alert('Done', `"${req.track_title}" has been marked as live. Creator notified.`);
+              Alert.alert(
+                'Done',
+                result.alreadyLive
+                  ? `"${req.track_title}" was already marked as live.`
+                  : `"${req.track_title}" has been marked as live. Creator notified.`
+              );
             } catch (err: any) {
-              Alert.alert('Error', err.message ?? 'Could not update status.');
+              if (err instanceof AdminMfaRequiredError) return; // user canceled the code prompt
+              Alert.alert('Error', friendlyError(err, 'Could not update status.'));
             } finally {
               setMarkingLive(null);
             }
@@ -249,6 +246,14 @@ export default function AdminDistributionScreen() {
           renderItem={renderItem}
         />
       </SafeAreaView>
+
+      <AdminMfaCodeModal
+        visible={mfaVisible}
+        submitting={mfaSubmitting}
+        error={mfaError}
+        onSubmit={submitMfaCode}
+        onCancel={cancelMfa}
+      />
     </View>
   );
 }

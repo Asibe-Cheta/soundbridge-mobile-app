@@ -35,6 +35,10 @@ import RequestRoomBanner from '../components/RequestRoomBanner';
 import RadioLabCard from '../components/RadioLabCard';
 import { isCreator as hasCreatorAccess } from '../utils/roles';
 import { summarizeTipRows, formatTipStat, emptyPeriodTipStats, PeriodTipStats } from '../utils/tipStats';
+import { AdminApiService, AdminMfaRequiredError } from '../services/AdminApiService';
+import { useAdminMfa } from '../hooks/useAdminMfa';
+import AdminMfaCodeModal from '../components/AdminMfaCodeModal';
+import { friendlyError } from '../utils/friendlyError';
 
 const TIP_BASE_URL = 'https://soundbridge.live/tip';
 
@@ -74,6 +78,7 @@ export default function LiveSessionsScreen({ navigation }: any) {
   const [upcomingSessions, setUpcomingSessions] = useState<LiveSession[]>([]);
   const [refreshing, setRefreshing] = useState(false);
   const [loading, setLoading] = useState(true);
+  const { mfaVisible, mfaError, mfaSubmitting, runWithMfa, submitMfaCode, cancelMfa } = useAdminMfa();
 
   const [tipStats, setTipStats] = useState<TipStats | null>(null);
   const [loadingStats, setLoadingStats] = useState(false);
@@ -179,8 +184,12 @@ export default function LiveSessionsScreen({ navigation }: any) {
     Alert.alert('End Session', `End "${session.title}" by @${session.creator?.username || 'unknown'}? This cannot be undone.`, [
       { text: 'Cancel', style: 'cancel' },
       { text: 'End Session', style: 'destructive', onPress: async () => {
-        const { success, error } = await dbHelpers.adminEndLiveSession(session.id);
-        if (!success) Alert.alert('Error', 'Could not end the session. Check your admin permissions.');
+        try {
+          await runWithMfa(() => AdminApiService.endLiveSessionAsAdmin(session.id));
+        } catch (err: any) {
+          if (err instanceof AdminMfaRequiredError) return; // user canceled the code prompt
+          Alert.alert('Error', friendlyError(err, 'Could not end the session. Check your admin permissions.'));
+        }
       }},
     ]);
   };
@@ -622,6 +631,14 @@ export default function LiveSessionsScreen({ navigation }: any) {
           />
         )}
       </SafeAreaView>
+
+      <AdminMfaCodeModal
+        visible={mfaVisible}
+        submitting={mfaSubmitting}
+        error={mfaError}
+        onSubmit={submitMfaCode}
+        onCancel={cancelMfa}
+      />
     </View>
   );
 }

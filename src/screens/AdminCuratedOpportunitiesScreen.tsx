@@ -8,8 +8,11 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../contexts/ThemeContext';
-import { useAuth } from '../contexts/AuthContext';
 import { supabase } from '../lib/supabase';
+import { AdminApiService, AdminMfaRequiredError } from '../services/AdminApiService';
+import { useAdminMfa } from '../hooks/useAdminMfa';
+import AdminMfaCodeModal from '../components/AdminMfaCodeModal';
+import { friendlyError } from '../utils/friendlyError';
 
 interface Opportunity {
   id: string;
@@ -56,7 +59,6 @@ const emptyForm = {
 
 export default function AdminCuratedOpportunitiesScreen({ navigation }: any) {
   const { theme } = useTheme();
-  const { user } = useAuth();
   const isDark = theme.isDark;
 
   const [opportunities, setOpportunities] = useState<Opportunity[]>([]);
@@ -64,6 +66,7 @@ export default function AdminCuratedOpportunitiesScreen({ navigation }: any) {
   const [showForm, setShowForm] = useState(false);
   const [saving, setSaving] = useState(false);
   const [form, setForm] = useState(emptyForm);
+  const { mfaVisible, mfaError, mfaSubmitting, runWithMfa, submitMfaCode, cancelMfa } = useAdminMfa();
 
   const loadOpportunities = useCallback(async () => {
     setLoading(true);
@@ -84,7 +87,7 @@ export default function AdminCuratedOpportunitiesScreen({ navigation }: any) {
     }
     setSaving(true);
     try {
-      const { error } = await supabase.from('curated_opportunities').insert({
+      await runWithMfa(() => AdminApiService.createCuratedOpportunity({
         title: form.title.trim(),
         description: form.description.trim(),
         opportunity_type: form.opportunity_type,
@@ -92,14 +95,13 @@ export default function AdminCuratedOpportunitiesScreen({ navigation }: any) {
         location_city: form.location_city.trim() || null,
         source_url: form.source_url.trim() || null,
         expires_at: form.expires_at.trim() || null,
-        created_by: user?.id,
-      });
-      if (error) throw error;
+      }));
       setForm(emptyForm);
       setShowForm(false);
       await loadOpportunities();
     } catch (err: any) {
-      Alert.alert('Error', err?.message ?? 'Could not save opportunity.');
+      if (err instanceof AdminMfaRequiredError) return; // user canceled the code prompt
+      Alert.alert('Error', friendlyError(err, 'Could not save opportunity.'));
     } finally {
       setSaving(false);
     }
@@ -109,8 +111,13 @@ export default function AdminCuratedOpportunitiesScreen({ navigation }: any) {
     Alert.alert('Delete opportunity?', `"${opp.title}" will be removed. This cannot be undone.`, [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Delete', style: 'destructive', onPress: async () => {
-        await supabase.from('curated_opportunities').delete().eq('id', opp.id);
-        setOpportunities(prev => prev.filter(o => o.id !== opp.id));
+        try {
+          await runWithMfa(() => AdminApiService.deleteCuratedOpportunity(opp.id));
+          setOpportunities(prev => prev.filter(o => o.id !== opp.id));
+        } catch (err: any) {
+          if (err instanceof AdminMfaRequiredError) return; // user canceled the code prompt
+          Alert.alert('Error', friendlyError(err, 'Could not delete opportunity.'));
+        }
       }},
     ]);
   };
@@ -329,6 +336,14 @@ export default function AdminCuratedOpportunitiesScreen({ navigation }: any) {
           </KeyboardAvoidingView>
         </View>
       </Modal>
+
+      <AdminMfaCodeModal
+        visible={mfaVisible}
+        submitting={mfaSubmitting}
+        error={mfaError}
+        onSubmit={submitMfaCode}
+        onCancel={cancelMfa}
+      />
     </View>
   );
 }
