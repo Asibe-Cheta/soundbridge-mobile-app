@@ -86,6 +86,7 @@ export default function EventDetailsScreen() {
   const [userTickets, setUserTickets] = useState<EventTicket[]>([]);
   const [ticketTiers, setTicketTiers] = useState<EventTicketTier[]>([]);
   const [purchasingTierId, setPurchasingTierId] = useState<string | null>(null);
+  const [ticketQuantity, setTicketQuantity] = useState(1);
   const [deleting, setDeleting] = useState(false);
   const [isBookmarked, setIsBookmarked] = useState(false);
   const [bookmarkLoading, setBookmarkLoading] = useState(false);
@@ -369,6 +370,7 @@ export default function EventDetailsScreen() {
     // A selected tier overrides the base event price — currency stays the event's own
     // (tiers are created in that same currency), but the effective (discount-aware) price
     // comes straight from the tier, already computed server-side.
+    let remaining: number | null = null;
     if (tier) {
       const tierCurrencyInfo = currency === 'NGN' ? tier.ngn : currency === 'GHS' ? tier.ghs : tier.gbp;
       if (!tierCurrencyInfo) {
@@ -380,6 +382,16 @@ export default function EventDetailsScreen() {
         return;
       }
       amount = tierCurrencyInfo.effectivePrice;
+      remaining = tierCurrencyInfo.remaining ?? null;
+    } else if (event.max_attendees) {
+      remaining = Math.max(0, event.max_attendees - (event.current_attendees || 0));
+    }
+
+    const quantity = ticketQuantity;
+
+    if (remaining !== null && quantity > remaining) {
+      Alert.alert('Not Enough Tickets', `Only ${remaining} ticket${remaining === 1 ? '' : 's'} left.`);
+      return;
     }
 
     if (amount === 0) {
@@ -397,12 +409,12 @@ export default function EventDetailsScreen() {
 
     try {
       setPurchasingTicket(true);
-      console.log('🎟️ Starting ticket purchase:', { eventId: event.id, amount, currency, tierId: tier?.id });
+      console.log('🎟️ Starting ticket purchase:', { eventId: event.id, amount, currency, tierId: tier?.id, quantity });
 
       // Create payment intent
       const { clientSecret, paymentIntentId, customerId, customerEphemeralKeySecret } = await EventTicketService.createTicketPaymentIntent({
         eventId: event.id,
-        quantity: 1,
+        quantity,
         priceGbp: event.price_gbp,
         priceNgn: event.price_ngn,
         currency: currency as 'GBP' | 'NGN' | 'GHS',
@@ -467,8 +479,8 @@ export default function EventDetailsScreen() {
         const ticket = await EventTicketService.confirmTicketPurchase(
           paymentIntentId,
           event.id,
-          1,
-          amount,
+          quantity,
+          amount * quantity,
           currency
         );
 
@@ -482,6 +494,7 @@ export default function EventDetailsScreen() {
           eventVenue: event.venue,
         } as never);
         loadUserTickets();
+        setTicketQuantity(1);
       } catch (confirmError) {
         console.error('❌ Ticket confirm-after-charge error:', confirmError);
         Alert.alert('Payment Status Unknown', "We couldn't confirm your ticket. Please check your purchases before trying again.");
@@ -697,6 +710,13 @@ export default function EventDetailsScreen() {
       ? priceInfo.amount.toLocaleString()
       : priceInfo.amount.toString();
 
+    return `${symbol}${formattedAmount}`;
+  };
+
+  const formatAmount = (currency: string, amount: number) => {
+    const symbols: Record<string, string> = { GBP: '£', NGN: '₦', GHS: 'GH₵' };
+    const symbol = symbols[currency] || `${currency} `;
+    const formattedAmount = currency === 'NGN' ? amount.toLocaleString() : amount.toFixed(2);
     return `${symbol}${formattedAmount}`;
   };
 
@@ -1049,6 +1069,30 @@ export default function EventDetailsScreen() {
             </View>
           )}
 
+          {/* Ticket quantity picker — paid events only, before purchase */}
+          {userTickets.length === 0 && (ticketTiers.length > 0 || !!getEventPrice(event)?.amount) && (
+            <View style={[styles.quantityPickerRow, { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }]}>
+              <Text style={[styles.quantityPickerLabel, { color: theme.colors.text }]}>Quantity</Text>
+              <View style={styles.quantityStepper}>
+                <TouchableOpacity
+                  style={[styles.quantityStepperButton, { borderColor: theme.colors.border }]}
+                  onPress={() => setTicketQuantity((q) => Math.max(1, q - 1))}
+                  disabled={ticketQuantity <= 1}
+                >
+                  <Ionicons name="remove" size={18} color={ticketQuantity <= 1 ? theme.colors.textMuted : theme.colors.text} />
+                </TouchableOpacity>
+                <Text style={[styles.quantityStepperValue, { color: theme.colors.text }]}>{ticketQuantity}</Text>
+                <TouchableOpacity
+                  style={[styles.quantityStepperButton, { borderColor: theme.colors.border }]}
+                  onPress={() => setTicketQuantity((q) => Math.min(10, q + 1))}
+                  disabled={ticketQuantity >= 10}
+                >
+                  <Ionicons name="add" size={18} color={ticketQuantity >= 10 ? theme.colors.textMuted : theme.colors.text} />
+                </TouchableOpacity>
+              </View>
+            </View>
+          )}
+
           {/* Action Buttons */}
           <View style={styles.actionSection}>
             {userTickets.length > 0 ? (
@@ -1101,6 +1145,7 @@ export default function EventDetailsScreen() {
                             <View style={styles.tierPurchaseCardMetaRow}>
                               <Text style={[styles.tierPurchaseCardPrice, { color: theme.colors.primary }]}>
                                 {symbol}{currencyInfo?.effectivePrice.toFixed(2)}
+                                {ticketQuantity > 1 && currencyInfo ? ` × ${ticketQuantity} = ${symbol}${(currencyInfo.effectivePrice * ticketQuantity).toFixed(2)}` : ''}
                               </Text>
                               {currencyInfo?.discountActive && (
                                 <View style={[styles.tierDiscountBadge, { backgroundColor: theme.colors.success + '20' }]}>
@@ -1139,7 +1184,9 @@ export default function EventDetailsScreen() {
                   <>
                     <Ionicons name="ticket" size={20} color="#FFFFFF" />
                     <Text style={styles.buyTicketButtonText}>
-                      Buy Ticket - {formatPrice(event)}
+                      {ticketQuantity > 1 && getEventPrice(event)
+                        ? `Buy ${ticketQuantity} Tickets - ${formatAmount(getEventPrice(event)!.currency, getEventPrice(event)!.amount * ticketQuantity)}`
+                        : `Buy Ticket - ${formatPrice(event)}`}
                     </Text>
                   </>
                 )}
@@ -1441,6 +1488,39 @@ const styles = StyleSheet.create({
   description: {
     fontSize: 14,
     lineHeight: 22,
+  },
+  quantityPickerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    borderRadius: 12,
+    borderWidth: 1,
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    marginBottom: 16,
+  },
+  quantityPickerLabel: {
+    fontSize: 15,
+    fontWeight: '600',
+  },
+  quantityStepper: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 16,
+  },
+  quantityStepperButton: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  quantityStepperValue: {
+    fontSize: 16,
+    fontWeight: '700',
+    minWidth: 20,
+    textAlign: 'center',
   },
   actionSection: {
     flexDirection: 'row',
