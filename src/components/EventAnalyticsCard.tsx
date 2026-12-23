@@ -2,14 +2,21 @@ import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, Linking } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../contexts/ThemeContext';
-import { EventAnalytics } from '../services/EventAnalyticsService';
+import { EventAnalytics, EventAnalyticsApiResponse } from '../services/EventAnalyticsService';
 
 const PRICING_URL = 'https://www.soundbridge.live/pricing';
+
+const CURRENCY_SYMBOLS: Record<string, string> = { GBP: '£', NGN: '₦', GHS: 'GH₵', USD: '$', EUR: '€' };
+const formatCurrencyAmount = (currency: string, amount: number) =>
+  `${CURRENCY_SYMBOLS[currency] ?? `${currency} `}${amount.toLocaleString()}`;
 
 type Tier = 'free' | 'premium' | 'unlimited' | null | undefined;
 
 interface Props {
   analytics: EventAnalytics | null;
+  // Currency-aware, refund-aware ticket figures from GET /api/events/{id}/analytics.
+  // Preferred over analytics.ticket_sales_revenue when present.
+  ticketStats?: EventAnalyticsApiResponse | null;
   tier: Tier;
 }
 
@@ -39,6 +46,23 @@ function MetricRow({
   );
 }
 
+function CurrencyRevenueRow({ currency, paid, organiser }: { currency: string; paid: number; organiser: number }) {
+  const { theme } = useTheme();
+  return (
+    <View style={styles.currencyRevenueRow}>
+      <Text style={[styles.currencyLabel, { color: theme.colors.text }]}>{currency}</Text>
+      <View style={styles.currencyAmounts}>
+        <Text style={[styles.metricSub, { color: theme.colors.textSecondary }]}>
+          Paid by buyers: {formatCurrencyAmount(currency, paid)}
+        </Text>
+        <Text style={[styles.metricValue, { color: theme.colors.text, marginLeft: 0, marginTop: 2 }]}>
+          Your share: {formatCurrencyAmount(currency, organiser)}
+        </Text>
+      </View>
+    </View>
+  );
+}
+
 function SectionHeader({ title }: { title: string }) {
   const { theme } = useTheme();
   return (
@@ -48,7 +72,7 @@ function SectionHeader({ title }: { title: string }) {
   );
 }
 
-export default function EventAnalyticsCard({ analytics, tier }: Props) {
+export default function EventAnalyticsCard({ analytics, ticketStats, tier }: Props) {
   const { theme } = useTheme();
   const isPremium = tier === 'premium' || tier === 'unlimited';
   const isUnlimited = tier === 'unlimited';
@@ -78,6 +102,8 @@ export default function EventAnalyticsCard({ analytics, tier }: Props) {
   }
 
   const a = analytics;
+  const perCurrencyRevenue = ticketStats?.ticket_sales_by_currency;
+  const ticketsSold = ticketStats?.ticket_sales_count ?? a?.ticket_sales_count ?? 0;
 
   const openRate = a && a.notifications_sent > 0
     ? `${((a.notifications_opened / a.notifications_sent) * 100).toFixed(1)}%`
@@ -121,13 +147,25 @@ export default function EventAnalyticsCard({ analytics, tier }: Props) {
       <MetricRow
         icon="🎟"
         label="Tickets Sold"
-        value={a?.ticket_sales_count ?? 0}
+        value={ticketsSold}
         sub={
-          a && a.ticket_sales_revenue > 0
+          !perCurrencyRevenue && a && a.ticket_sales_revenue > 0
             ? `Revenue: £${a.ticket_sales_revenue.toLocaleString()}`
             : undefined
         }
       />
+      {perCurrencyRevenue && perCurrencyRevenue.length > 0 && (
+        <View style={styles.currencyRevenueSection}>
+          {perCurrencyRevenue.map((stat) => (
+            <CurrencyRevenueRow
+              key={stat.currency}
+              currency={stat.currency}
+              paid={stat.paid}
+              organiser={stat.organiser}
+            />
+          ))}
+        </View>
+      )}
       {viewToTicketRate && (
         <MetricRow icon="📈" label="Page → Purchase Rate" value={viewToTicketRate} />
       )}
@@ -245,6 +283,24 @@ const styles = StyleSheet.create({
   divider: {
     height: 1,
     marginVertical: 14,
+  },
+  currencyRevenueSection: {
+    marginTop: -4,
+    marginBottom: 12,
+  },
+  currencyRevenueRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 8,
+    paddingLeft: 28,
+  },
+  currencyLabel: {
+    fontSize: 13,
+    fontWeight: '700',
+    width: 44,
+  },
+  currencyAmounts: {
+    flex: 1,
   },
   advancedSection: {
     marginBottom: 12,

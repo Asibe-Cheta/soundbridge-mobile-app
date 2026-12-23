@@ -23,10 +23,10 @@ import { useAuth } from '../contexts/AuthContext';
 import { supabase } from '../lib/supabase';
 import { apiFetch } from '../lib/apiClient';
 import { useStripe } from '@stripe/stripe-react-native';
-import EventTicketService, { EventTicket, EventTicketTier } from '../services/EventTicketService';
+import EventTicketService, { EventTicket, EventTicketTier, OrganizerTicketSalesResponse } from '../services/EventTicketService';
 import { deepLinkingService } from '../services/DeepLinkingService';
 import eventBookmarkService from '../services/EventBookmarkService';
-import eventAnalyticsService, { EventAnalytics } from '../services/EventAnalyticsService';
+import eventAnalyticsService, { EventAnalytics, EventAnalyticsApiResponse } from '../services/EventAnalyticsService';
 import { userBehaviourService } from '../services/UserBehaviourService';
 import { notificationReAskService } from '../services/NotificationReAskService';
 import FullScreenImageModal from '../modals/FullScreenImageModal';
@@ -94,6 +94,8 @@ export default function EventDetailsScreen() {
   const [imageAspectRatio, setImageAspectRatio] = useState<number | null>(null);
   const { width: screenWidth } = useWindowDimensions();
   const [analytics, setAnalytics] = useState<EventAnalytics | null>(null);
+  const [analyticsTicketStats, setAnalyticsTicketStats] = useState<EventAnalyticsApiResponse | null>(null);
+  const [ticketSalesStats, setTicketSalesStats] = useState<OrganizerTicketSalesResponse | null>(null);
   const { initPaymentSheet, presentPaymentSheet } = useStripe();
 
   // "Who's Coming" arrival check-in (Item 42)
@@ -103,6 +105,7 @@ export default function EventDetailsScreen() {
 
   // creator_id is the authoritative ownership field; organizer_id is legacy fallback
   const isOrganizer = user?.id === event?.creator_id || user?.id === event?.organizer_id;
+  const hasSoldTickets = (ticketSalesStats?.statistics?.total_tickets_sold ?? 0) > 0;
 
   useEffect(() => {
     loadEventDetails();
@@ -523,6 +526,17 @@ export default function EventDetailsScreen() {
     if (!event?.id) return;
     const data = await eventAnalyticsService.getForEvent(event.id);
     setAnalytics(data);
+
+    const { data: { session } } = await supabase.auth.getSession();
+    const apiTicketStats = await eventAnalyticsService.getTicketStatsFromApi(event.id, session);
+    setAnalyticsTicketStats(apiTicketStats);
+
+    try {
+      const salesStats = await EventTicketService.getOrganizerTicketSales(event.id);
+      setTicketSalesStats(salesStats);
+    } catch (error) {
+      console.warn('Could not load organiser ticket sales stats:', error);
+    }
   };
 
   const handleShare = () => {
@@ -590,7 +604,13 @@ export default function EventDetailsScreen() {
               );
             } catch (error: any) {
               console.error('❌ Error deleting event:', error);
-              Alert.alert('Error', friendlyError(error, 'Failed to delete event. Please try again.'));
+              // 409 EVENT_HAS_TICKETS carries its own explanatory message —
+              // show it as-is rather than through friendlyError's heuristics.
+              if (error?.status === 409) {
+                Alert.alert('Error', error.message || "This event has sold tickets, so it can't be deleted.");
+              } else {
+                Alert.alert('Error', friendlyError(error, 'Failed to delete event. Please try again.'));
+              }
             } finally {
               setDeleting(false);
             }
@@ -794,7 +814,7 @@ export default function EventDetailsScreen() {
                 <Ionicons name="create-outline" size={24} color={theme.colors.text} />
               </TouchableOpacity>
             )}
-            {isOrganizer && (
+            {isOrganizer && !hasSoldTickets && (
               <TouchableOpacity
                 style={styles.headerButton}
                 onPress={handleDeleteEvent}
@@ -968,8 +988,54 @@ export default function EventDetailsScreen() {
           {isOrganizer && (
             <EventAnalyticsCard
               analytics={analytics}
+              ticketStats={analyticsTicketStats}
               tier={userProfile?.subscription_tier as any}
             />
+          )}
+
+          {/* Ticket Sales + Door Scan entry points — organiser only */}
+          {isOrganizer && (
+            <View style={styles.organizerToolsSection}>
+              <TouchableOpacity
+                style={[styles.organizerToolRow, { backgroundColor: theme.colors.card, borderColor: theme.colors.border }]}
+                onPress={() => (navigation as any).navigate('TicketSales', { eventId: event.id, eventTitle: event.title })}
+                activeOpacity={0.8}
+              >
+                <Ionicons name="receipt-outline" size={22} color={theme.colors.primary} />
+                <View style={styles.organizerToolInfo}>
+                  <Text style={[styles.infoTitle, { color: theme.colors.text }]}>Ticket Sales</Text>
+                  <Text style={[styles.infoText, { color: theme.colors.textSecondary }]}>
+                    {ticketSalesStats
+                      ? `${ticketSalesStats.statistics.total_tickets_sold} sold · ${ticketSalesStats.statistics.remaining_capacity} remaining`
+                      : 'View buyers, revenue and refunds'}
+                  </Text>
+                </View>
+                <Ionicons name="chevron-forward" size={20} color={theme.colors.textSecondary} />
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[styles.organizerToolRow, { backgroundColor: theme.colors.card, borderColor: theme.colors.border }]}
+                onPress={() => (navigation as any).navigate('DoorScan', { eventId: event.id, eventTitle: event.title })}
+                activeOpacity={0.8}
+              >
+                <Ionicons name="qr-code-outline" size={22} color={theme.colors.primary} />
+                <View style={styles.organizerToolInfo}>
+                  <Text style={[styles.infoTitle, { color: theme.colors.text }]}>Scan Tickets</Text>
+                  <Text style={[styles.infoText, { color: theme.colors.textSecondary }]}>
+                    Check attendees in at the door
+                  </Text>
+                </View>
+                <Ionicons name="chevron-forward" size={20} color={theme.colors.textSecondary} />
+              </TouchableOpacity>
+
+              {hasSoldTickets && (
+                <Text style={[styles.infoSubtext, { color: theme.colors.textSecondary, marginTop: 8 }]}>
+                  {new Date(event.event_date).getTime() < Date.now()
+                    ? "Tickets were sold for this event, so it can't be deleted. It stays in your past events as a record of your sales."
+                    : "Tickets have been sold for this event, so it can't be deleted."}
+                </Text>
+              )}
+            </View>
           )}
 
           {/* Who's Coming — organiser-only arrival visualization */}
@@ -1347,6 +1413,21 @@ const styles = StyleSheet.create({
   organizerName: {
     fontSize: 14,
     fontWeight: '500',
+  },
+  organizerToolsSection: {
+    marginTop: 8,
+  },
+  organizerToolRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderRadius: 16,
+    padding: 16,
+    marginBottom: 12,
+  },
+  organizerToolInfo: {
+    flex: 1,
+    marginLeft: 12,
   },
   descriptionSection: {
     marginTop: 24,

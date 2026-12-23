@@ -97,6 +97,8 @@ import VenueDetailScreen from './src/screens/VenueDetailScreen';
 import ListVenueScreen from './src/screens/ListVenueScreen';
 import MyVenuesScreen from './src/screens/MyVenuesScreen';
 import EventDetailsScreen from './src/screens/EventDetailsScreen';
+import TicketSalesScreen from './src/screens/TicketSalesScreen';
+import DoorScanScreen from './src/screens/DoorScanScreen';
 import TicketConfirmationScreen from './src/screens/TicketConfirmationScreen';
 import TicketWalletScreen from './src/screens/TicketWalletScreen';
 import TrackDetailsScreen from './src/screens/TrackDetailsScreen';
@@ -1456,6 +1458,8 @@ function AppNavigator() {
             <Stack.Screen name="CreatorProfileMockup" component={CreatorProfileMockupScreen} options={{ headerShown: false }} />
             <Stack.Screen name="CommunityMockup" component={CommunityMockupScreen} options={{ headerShown: false }} />
             <Stack.Screen name="EventDetails" component={EventDetailsScreen} />
+            <Stack.Screen name="TicketSales" component={TicketSalesScreen} options={{ headerShown: false }} />
+            <Stack.Screen name="DoorScan" component={DoorScanScreen} options={{ headerShown: false }} />
             <Stack.Screen name="EventsPickedForYou" component={EventsPickedForYouScreen} />
             <Stack.Screen name="TicketConfirmation" component={TicketConfirmationScreen} options={{ headerShown: false, gestureEnabled: false }} />
             <Stack.Screen name="TicketWallet" component={TicketWalletScreen} options={{ headerShown: false }} />

@@ -5,6 +5,7 @@
 
 import { supabase } from '../lib/supabase';
 import { apiFetch } from '../lib/apiClient';
+import { friendlyError } from '../utils/friendlyError';
 
 export interface TicketPaymentIntent {
   clientSecret: string;
@@ -67,6 +68,55 @@ export interface EventTicket {
   purchase_date: string;
   status: 'active' | 'used' | 'refunded';
   event?: any;
+}
+
+export interface ValidateTicketResult {
+  valid: boolean;
+  ticket?: EventTicket;
+  message: string;
+  already_used?: boolean;
+  // Set client-side (not part of the server's 200 response) to distinguish
+  // "this account isn't the organiser" and "we couldn't reach the server" from
+  // an actual invalid/refused ticket — neither should be shown as a denied scan.
+  forbidden?: boolean;
+  serverError?: boolean;
+}
+
+export interface OrganizerTicketSaleAmount {
+  currency: string;
+  amount: number;
+}
+
+export interface OrganizerTicketSaleTicket {
+  id: string;
+  ticket_code: string;
+  buyer_name: string;
+  quantity: number;
+  amount_paid: number;
+  currency: string;
+  organizer_amount: number;
+  platform_fee: number;
+  purchase_date: string;
+  status: 'active' | 'used' | 'refunded' | 'cancelled';
+  payment_intent_id: string;
+}
+
+export interface OrganizerTicketSalesResponse {
+  event: {
+    id: string;
+    title: string;
+    max_attendees: number | null;
+    current_attendees: number;
+  };
+  statistics: {
+    total_tickets_sold: number;
+    active_tickets: number;
+    refunded_tickets: number;
+    remaining_capacity: number;
+    revenue: OrganizerTicketSaleAmount[];
+    refunded: OrganizerTicketSaleAmount[];
+  };
+  tickets: OrganizerTicketSaleTicket[];
 }
 
 export const EventTicketService = {
@@ -263,17 +313,20 @@ export const EventTicketService = {
   },
 
   /**
-   * Validate a ticket code
+   * Validate a ticket code at the door. A 403/500 is never shown as an invalid
+   * ticket — those are distinguished via `forbidden`/`serverError` so the scan
+   * screen can tell "not the organiser" and "couldn't check" apart from an
+   * actual denied entry.
    */
-  async validateTicket(ticketCode: string): Promise<{ valid: boolean; ticket?: EventTicket; message: string }> {
+  async validateTicket(ticketCode: string): Promise<ValidateTicketResult> {
     try {
       const { data: { session } } = await supabase.auth.getSession();
 
       if (!session?.access_token) {
-        throw new Error('User not authenticated');
+        return { valid: false, serverError: true, message: 'You must be logged in to scan tickets.' };
       }
 
-      const result = await apiFetch<{ valid: boolean; ticket?: EventTicket; message: string }>(
+      const result = await apiFetch<{ valid: boolean; ticket?: EventTicket; message: string; already_used?: boolean }>(
         '/api/events/validate-ticket',
         {
           method: 'POST',
@@ -283,13 +336,27 @@ export const EventTicketService = {
       );
 
       return result;
-    } catch (error) {
+    } catch (error: any) {
       console.error('❌ Error validating ticket:', error);
-      return {
-        valid: false,
-        message: 'Failed to validate ticket',
-      };
+      if (error?.status === 403) {
+        return { valid: false, forbidden: true, message: friendlyError(error, "You're not this event's organiser.") };
+      }
+      return { valid: false, serverError: true, message: "Couldn't check, try again." };
     }
+  },
+
+  /**
+   * Organiser-only ticket sales list: buyers, revenue and refunds per currency.
+   */
+  async getOrganizerTicketSales(eventId: string): Promise<OrganizerTicketSalesResponse> {
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session?.access_token) {
+      throw new Error('User not authenticated');
+    }
+    return apiFetch<OrganizerTicketSalesResponse>(`/api/events/${eventId}/tickets`, {
+      method: 'GET',
+      session,
+    });
   },
 
   /**

@@ -451,8 +451,10 @@ export default function AllEventsScreen() {
 
     if (diffDays === 0) return 'Today';
     if (diffDays === 1) return 'Tomorrow';
-    if (diffDays < 7) return `In ${diffDays} days`;
-    
+    if (diffDays === -1) return 'Yesterday';
+    if (diffDays > 1 && diffDays < 7) return `In ${diffDays} days`;
+    if (diffDays < -1 && diffDays > -7) return `${Math.abs(diffDays)} days ago`;
+
     return date.toLocaleDateString();
   };
 

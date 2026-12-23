@@ -1,4 +1,22 @@
+import { Session } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
+import { apiFetch } from '../lib/apiClient';
+
+export interface EventAnalyticsTicketCurrencyStat {
+  currency: string;
+  paid: number; // what buyers paid, before the platform fee
+  organiser: number; // the organiser's share, after the platform fee
+}
+
+// Response shape of GET /api/events/{eventId}/analytics. Supersedes the
+// event_analytics table's ticket_sales_count/ticket_sales_revenue, which are
+// unrefunded-unaware and always labelled £ regardless of the event's real
+// currency. Optional because this route may not have the new fields yet on
+// an older web deploy — callers should fall back to the table in that case.
+export interface EventAnalyticsApiResponse {
+  ticket_sales_count?: number;
+  ticket_sales_by_currency?: EventAnalyticsTicketCurrencyStat[];
+}
 
 export interface EventAnalytics {
   id: string;
@@ -52,6 +70,24 @@ class EventAnalyticsService {
       return null;
     }
     return data as EventAnalytics | null;
+  }
+
+  // Ticket sales/revenue, correctly currency-aware and refund-aware (unlike
+  // the event_analytics table's ticket_sales_count/ticket_sales_revenue).
+  // Returns null if the route isn't available yet or doesn't have the new
+  // fields — callers should keep showing the table-based figures in that case.
+  async getTicketStatsFromApi(eventId: string, session: Session | null): Promise<EventAnalyticsApiResponse | null> {
+    if (!session?.access_token) return null;
+    try {
+      const response = await apiFetch<EventAnalyticsApiResponse>(`/api/events/${eventId}/analytics`, {
+        method: 'GET',
+        session,
+      });
+      return response?.ticket_sales_by_currency ? response : null;
+    } catch (error) {
+      console.warn('EventAnalyticsService.getTicketStatsFromApi:', error);
+      return null;
+    }
   }
 
   // Used by creator dashboard — returns analytics for all events by a creator
