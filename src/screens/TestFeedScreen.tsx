@@ -66,6 +66,8 @@ import NetInfo from '@react-native-community/netinfo';
 import EventPromotionTrackingService from '../services/EventPromotionTrackingService';
 import EarnMoneyLiveNudge from '../components/EarnMoneyLiveNudge';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import ChristmasGreetingCard from '../components/ChristmasGreetingCard';
+import { isChristmasWindowActive } from '../utils/christmas';
 
 const WalkthroughableView = walkthroughable(View);
 const { width: SCREEN_W } = Dimensions.get('window');
@@ -845,6 +847,10 @@ export default function TestFeedScreen() {
     }).start();
   }, [feedEntranceAnim]);
 
+  // ── Christmas greeting card — shown once per user, home screen only (CHRISTMAS.md) ──
+  const [showChristmasGreeting, setShowChristmasGreeting] = useState(false);
+  const christmasGreetingCheckedRef = useRef(false);
+
   // ── Audio Lover welcome layer — first-visit orientation for listener accounts ──
   const [showAudioLoverWelcome, setShowAudioLoverWelcome] = useState(false);
   const audioLoverWelcomeCheckedRef = useRef(false);
@@ -874,6 +880,22 @@ export default function TestFeedScreen() {
       } catch {}
     })();
   }, [user?.id, session]));
+
+  useEffect(() => {
+    if (!user?.id || !isChristmasWindowActive() || christmasGreetingCheckedRef.current) return;
+    christmasGreetingCheckedRef.current = true;
+    (async () => {
+      try {
+        const dismissed = await AsyncStorage.getItem(`christmas_greeting_dismissed_${user.id}`);
+        if (dismissed !== '1') setShowChristmasGreeting(true);
+      } catch {}
+    })();
+  }, [user?.id]);
+
+  const handleChristmasGreetingDismiss = useCallback(() => {
+    setShowChristmasGreeting(false);
+    if (user?.id) AsyncStorage.setItem(`christmas_greeting_dismissed_${user.id}`, '1').catch(() => {});
+  }, [user?.id]);
 
   useEffect(() => {
     if (!user?.id || !userProfile || audioLoverWelcomeCheckedRef.current) return;
@@ -1267,6 +1289,10 @@ export default function TestFeedScreen() {
 
           ListHeaderComponent={
             <>
+              {showChristmasGreeting && (
+                <ChristmasGreetingCard onDismiss={handleChristmasGreetingDismiss} />
+              )}
+
               {/* Audio Lover welcome layer — first few sessions after onboarding, listener accounts only */}
               {showAudioLoverWelcome && (
                 <View style={styles.audioLoverWelcomeWrap}>

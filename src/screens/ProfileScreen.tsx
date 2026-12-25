@@ -44,6 +44,7 @@ import { contentCacheService } from '../services/contentCacheService';
 import * as ImagePicker from 'expo-image-picker';
 // Removed FileSystem import - using FormData for Cloudinary upload
 import { useTheme } from '../contexts/ThemeContext';
+import { useSnow } from '../contexts/SnowContext';
 import { SkeletonProfileHeader } from '../components/SkeletonLoader';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { becomeServiceProvider } from '../services/creatorExpansionService';
@@ -147,6 +148,7 @@ interface UserTrack {
 export default function ProfileScreen() {
   const { user, userProfile, signOut, updatePassword, refreshUser, updateUserProfile, session, loading: authLoading } = useAuth();
   const { theme } = useTheme();
+  const { snowEnabled, setSnowEnabled } = useSnow();
   const { requestAgreement, agreementVisible, agreementSubmitting, onAgreed, onDismiss } = useCreatorAgreement();
   const { showToast } = useToast();
   const navigation = useNavigation();
@@ -2569,7 +2571,7 @@ export default function ProfileScreen() {
             name="profile_settings_control"
             text="Control everything: Manage privacy (who sees your drops), customize theme colors, notification preferences, and wallet settings. Your platform, your rules, your professional brand."
           >
-            <TouchableOpacity style={styles.groupedRow} onPress={() => navigation.navigate('ThemeSettings' as never)}>
+            <TouchableOpacity style={[styles.groupedRow, { borderBottomWidth: 1, borderBottomColor: theme.colors.border }]} onPress={() => navigation.navigate('ThemeSettings' as never)}>
               <View style={[styles.rowIconWrap, { backgroundColor: 'rgba(139,92,246,0.12)' }]}>
                 <Ionicons name="moon" size={18} color="#8B5CF6" />
               </View>
@@ -2577,6 +2579,18 @@ export default function ProfileScreen() {
               <Ionicons name="chevron-forward" size={15} color={theme.colors.textSecondary} />
             </TouchableOpacity>
           </WalkthroughableTouchable>
+          <View style={styles.groupedRow}>
+            <View style={[styles.rowIconWrap, { backgroundColor: 'rgba(96,165,250,0.12)' }]}>
+              <Ionicons name="snow" size={18} color="#60A5FA" />
+            </View>
+            <Text style={[styles.rowLabel, { color: theme.colors.text, flex: 1 }]}>Snow Effect</Text>
+            <Switch
+              value={snowEnabled}
+              onValueChange={setSnowEnabled}
+              trackColor={{ false: theme.colors.border, true: theme.colors.primary + '40' }}
+              thumbColor={snowEnabled ? theme.colors.primary : theme.colors.textSecondary}
+            />
+          </View>
         </View>
       </View>
 

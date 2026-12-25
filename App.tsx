@@ -172,6 +172,9 @@ import TalentCategoryModal from './src/components/TalentCategoryModal';
 import type { TalentCategory } from './src/utils/talentCategoryLabels';
 import MiniPlayer from './src/components/MiniPlayer';
 import SoundBridgeErrorBoundary from './src/components/SoundBridgeErrorBoundary';
+import { SnowProvider } from './src/contexts/SnowContext';
+import SnowOverlay from './src/components/SnowOverlay';
+import { isChristmasWindowActive, isSnowAllowedOnRoute } from './src/utils/christmas';
 import ScreenCaptureBanner from './src/components/ScreenCaptureBanner';
 import { useAudioPlayer } from './src/contexts/AudioPlayerContext';
 import CreateEventScreen from './src/screens/CreateEventScreen';
@@ -1317,6 +1320,7 @@ function AppNavigator() {
   return (
     <View style={{ flex: 1, backgroundColor: '#1A1A1A' }}>
 
+      <SnowProvider>
       <NavigationContainer
         ref={navigationRef}
         onReady={onNavigationReady}
@@ -1540,6 +1544,12 @@ function AppNavigator() {
         </Stack.Navigator>
         {user && !needsOnboarding && activeRouteName !== 'SessionDBlank' && <MiniPlayer />}
 
+        {user && !needsOnboarding && (
+          <SnowOverlay
+            enabled={isChristmasWindowActive() && isSnowAllowedOnRoute(activeRouteName)}
+          />
+        )}
+
         {/* Creator teaser — fires every 4th app launch until card is shared */}
         {userProfile && isCreator(userProfile) && !userProfile.fan_link_shared && (
           <>
@@ -1591,6 +1601,7 @@ function AppNavigator() {
           onContinueFree={onEarlyAdopterDismiss}
         />
       </NavigationContainer>
+      </SnowProvider>
 
       {/* Force update — non-dismissable, sits above everything */}
       {versionCheckResult === 'force' && versionConfig && (
