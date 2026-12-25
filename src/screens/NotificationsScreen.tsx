@@ -9,11 +9,13 @@ import {
   ActivityIndicator,
   StatusBar,
   Alert,
+  Animated,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
+import Swipeable from 'react-native-gesture-handler/Swipeable';
 import { useTheme } from '../contexts/ThemeContext';
 import { useAuth } from '../contexts/AuthContext';
 import { supabase } from '../lib/supabase';
@@ -443,10 +445,14 @@ export default function NotificationsScreen() {
         break;
       }
 
+      // An invitation waiting on me — open Invitations, not the requester's profile
+      case 'connection_request':
+        navigation.navigate('Network' as never, { tab: 'invitations' } as never);
+        break;
+
       // Follow / connection notifications
       case 'new_follower':
       case 'follow':
-      case 'connection_request':
       case 'connection_accepted': {
         const creatorId = data?.followerId || data?.requesterId || data?.creatorId || data?.entityId;
         if (creatorId) {
@@ -700,9 +706,31 @@ export default function NotificationsScreen() {
 
   const unreadCount = notifications.filter((notif) => !notif.read).length;
 
+  const renderDeleteAction = (
+    item: Notification,
+    progress: Animated.AnimatedInterpolation<number>
+  ) => {
+    const translateX = progress.interpolate({
+      inputRange: [0, 1],
+      outputRange: [80, 0],
+    });
+    return (
+      <TouchableOpacity
+        style={styles.swipeDeleteAction}
+        activeOpacity={0.85}
+        onPress={() => deleteNotification(item.id)}
+      >
+        <Animated.View style={[styles.swipeDeleteActionInner, { transform: [{ translateX }] }]}>
+          <Ionicons name="trash" size={20} color="#FFFFFF" />
+          <Text style={styles.swipeDeleteActionText}>Delete</Text>
+        </Animated.View>
+      </TouchableOpacity>
+    );
+  };
+
   const renderNotification = ({ item }: { item: Notification }) => {
     const isSelected = selectedIds.has(item.id);
-    return (
+    const card = (
       <TouchableOpacity
         style={[
           styles.notificationCard,
@@ -777,6 +805,20 @@ export default function NotificationsScreen() {
           )}
         </View>
       </TouchableOpacity>
+    );
+
+    if (isSelectMode) {
+      return card;
+    }
+
+    return (
+      <Swipeable
+        renderRightActions={(progress) => renderDeleteAction(item, progress)}
+        overshootRight={false}
+        friction={2}
+      >
+        {card}
+      </Swipeable>
     );
   };
 
@@ -1083,6 +1125,24 @@ const styles = StyleSheet.create({
   deleteButton: {
     padding: 4,
     marginLeft: 8,
+  },
+  swipeDeleteAction: {
+    width: 80,
+    marginBottom: 12,
+    borderRadius: 12,
+    overflow: 'hidden',
+    backgroundColor: '#DC2626',
+  },
+  swipeDeleteActionInner: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+  },
+  swipeDeleteActionText: {
+    color: '#FFFFFF',
+    fontSize: 12,
+    fontWeight: '700',
   },
   emptyState: {
     flex: 1,

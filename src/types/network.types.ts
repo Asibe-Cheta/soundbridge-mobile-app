@@ -50,3 +50,11 @@ export interface SentConnectionRequest {
   created_at: string;
 }
 
+// Where I stand with another user (GET /api/connections/status/{userId}).
+export type ConnectWithState = 'none' | 'pending_sent' | 'pending_received' | 'connected' | 'self';
+
+export interface ConnectionStatusResult {
+  state: ConnectWithState;
+  requestId?: string;
+}
+

@@ -6,10 +6,12 @@ import { Ionicons } from '@expo/vector-icons';
 import { BottomTabBarProps } from '@react-navigation/bottom-tabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../contexts/ThemeContext';
+import { useConnectionInvitesBadge } from '../hooks/useConnectionInvitesBadge';
 
 export default function GlassmorphicTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
   const { theme } = useTheme();
   const insets = useSafeAreaInsets();
+  const { count: connectionInvitesCount } = useConnectionInvitesBadge();
 
   return (
     <View style={styles.container}>
@@ -100,11 +102,20 @@ export default function GlassmorphicTabBar({ state, descriptors, navigation }: B
                   styles.tabContent,
                   isFocused && styles.tabContentFocused,
                 ]}>
-                  <Ionicons
-                    name={iconName}
-                    size={24}
-                    color={isFocused ? theme.colors.primary : 'rgba(255, 255, 255, 0.6)'}
-                  />
+                  <View>
+                    <Ionicons
+                      name={iconName}
+                      size={24}
+                      color={isFocused ? theme.colors.primary : 'rgba(255, 255, 255, 0.6)'}
+                    />
+                    {route.name === 'Network' && connectionInvitesCount > 0 && (
+                      <View style={styles.badge}>
+                        <Text style={styles.badgeText}>
+                          {connectionInvitesCount > 20 ? '20+' : connectionInvitesCount}
+                        </Text>
+                      </View>
+                    )}
+                  </View>
                   <Text
                     style={[
                       styles.tabLabel,
@@ -169,6 +180,23 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '500',
     marginTop: 4,
+  },
+  badge: {
+    position: 'absolute',
+    top: -4,
+    right: -8,
+    backgroundColor: '#DC2626',
+    borderRadius: 8,
+    minWidth: 16,
+    height: 16,
+    paddingHorizontal: 3,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  badgeText: {
+    color: '#FFFFFF',
+    fontSize: 10,
+    fontWeight: '700',
   },
 });
 

@@ -5,6 +5,8 @@ import {
   ConnectionRequest,
   ConnectionSuggestion,
   SentConnectionRequest,
+  ConnectionStatusResult,
+  ConnectWithState,
 } from '../../types/network.types';
 
 interface ConnectionsResponse {
@@ -189,16 +191,49 @@ export class NetworkService {
   }
 
   /**
-   * Send connection request
+   * Where I stand with another user — drives the Connect button on profiles.
    */
-  async sendConnectionRequest(userId: string, message?: string): Promise<void> {
+  async getConnectionStatus(userId: string): Promise<ConnectionStatusResult> {
     try {
       const { data: { session } } = await supabase.auth.getSession();
       if (!session) {
         throw new Error('Not authenticated');
       }
 
-      await apiFetch(
+      const response = await apiFetch<any>(
+        `/api/connections/status/${userId}`,
+        {
+          method: 'GET',
+          session,
+        }
+      );
+
+      const data = response?.data ?? response;
+      return {
+        state: (data?.state as ConnectWithState) ?? 'none',
+        requestId: data?.request_id ?? undefined,
+      };
+    } catch (error: any) {
+      if (error?.status === 404) {
+        console.warn('NetworkService.getConnectionStatus: API endpoint not available (404)');
+        return { state: 'none' };
+      }
+      console.error('NetworkService.getConnectionStatus:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Send connection request. Also follows the recipient server-side.
+   */
+  async sendConnectionRequest(userId: string, message?: string): Promise<{ requestId?: string }> {
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) {
+        throw new Error('Not authenticated');
+      }
+
+      const response = await apiFetch<any>(
         '/api/connections/request',
         {
           method: 'POST',
@@ -209,9 +244,65 @@ export class NetworkService {
           }),
         }
       );
+
+      const data = response?.data ?? response;
+      return { requestId: data?.request?.id ?? data?.id ?? undefined };
     } catch (error) {
       console.error('NetworkService.sendConnectionRequest:', error);
       throw error;
+    }
+  }
+
+  /**
+   * Withdraw a connection request I sent.
+   */
+  async cancelConnectionRequest(requestId: string): Promise<void> {
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) {
+        throw new Error('Not authenticated');
+      }
+
+      await apiFetch(
+        `/api/connections/requests/${requestId}/cancel`,
+        {
+          method: 'POST',
+          session,
+        }
+      );
+    } catch (error) {
+      console.error('NetworkService.cancelConnectionRequest:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Count of invitations waiting on me — drives the Connect tab badge.
+   */
+  async getPendingRequestsCount(): Promise<number> {
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) {
+        throw new Error('Not authenticated');
+      }
+
+      const response = await apiFetch<any>(
+        '/api/connections/requests/pending?page=1&limit=1',
+        {
+          method: 'GET',
+          session,
+        }
+      );
+
+      const data = response?.data ?? response;
+      return data?.total ?? data?.pagination?.total ?? 0;
+    } catch (error: any) {
+      if (error?.status === 404) {
+        console.warn('NetworkService.getPendingRequestsCount: API endpoint not available (404)');
+        return 0;
+      }
+      console.error('NetworkService.getPendingRequestsCount:', error);
+      return 0;
     }
   }
 

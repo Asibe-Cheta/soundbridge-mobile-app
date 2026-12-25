@@ -18,6 +18,7 @@ import {
   Share,
   Clipboard,
   Animated,
+  DeviceEventEmitter,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -71,6 +72,10 @@ import { isCreator } from '../utils/roles';
 import FanPageShareModal from '../components/FanPageShareModal';
 import * as ImagePicker from 'expo-image-picker';
 import { uploadImage } from '../services/UploadService';
+import { networkService } from '../services/api/networkService';
+import { ConnectWithState } from '../types/network.types';
+import { friendlyError } from '../utils/friendlyError';
+import { SB_CONNECTION_REQUESTS_CHANGED } from '../lib/connectionEvents';
 
 interface Creator {
   id: string;
@@ -181,6 +186,10 @@ export default function CreatorProfileScreen() {
   const [loading, setLoading] = useState(!initialCreator);
   const [refreshing, setRefreshing] = useState(false);
   const [isFollowing, setIsFollowing] = useState(false);
+  const [connectState, setConnectState] = useState<ConnectWithState>('none');
+  const [connectStateLoaded, setConnectStateLoaded] = useState(false);
+  const [connectRequestId, setConnectRequestId] = useState<string | null>(null);
+  const [connectBusy, setConnectBusy] = useState(false);
   const [isCommunityMember, setIsCommunityMember] = useState(false);
   const [showTipModal, setShowTipModal] = useState(false);
   const [showFanPageModal, setShowFanPageModal] = useState(false);
@@ -314,6 +323,7 @@ export default function CreatorProfileScreen() {
     loadAlbums();
     loadCreatorEvents();
     checkFollowStatus();
+    checkConnectionStatus();
     checkMembershipStatus();
     loadBookingStatus();
     loadCreatorAvailability();
@@ -730,6 +740,108 @@ export default function CreatorProfileScreen() {
     }
   };
 
+  const checkConnectionStatus = async () => {
+    if (!user?.id || !creatorId || isOwnProfile) return;
+    try {
+      const result = await networkService.getConnectionStatus(creatorId);
+      setConnectState(result.state);
+      setConnectRequestId(result.requestId ?? null);
+    } catch (error) {
+      console.error('❌ Error checking connection status:', error);
+    } finally {
+      setConnectStateLoaded(true);
+    }
+  };
+
+  const handleConnect = async () => {
+    if (!user?.id) {
+      Alert.alert('Login Required', 'Please log in to connect with creators');
+      return;
+    }
+    if (connectBusy) return;
+
+    const displayName = creator?.display_name || creator?.username || 'this creator';
+
+    if (connectState === 'none') {
+      setConnectBusy(true);
+      try {
+        const result = await networkService.sendConnectionRequest(creatorId);
+        setConnectState('pending_sent');
+        setConnectRequestId(result.requestId ?? null);
+        if (!isFollowing) {
+          setIsFollowing(true);
+          setCreator(prev => prev ? { ...prev, followers_count: (prev.followers_count || 0) + 1 } : null);
+        }
+        showToast(`Invitation sent to ${displayName}`, 'success');
+      } catch (err: any) {
+        if (err?.status === 400 && /already exists/i.test(err?.body?.error || err?.message || '')) {
+          setConnectState('pending_sent');
+          showToast('Invitation already sent', 'info');
+        } else {
+          showToast(friendlyError(err, "Couldn't send invitation. Try again."), 'error');
+        }
+      } finally {
+        setConnectBusy(false);
+      }
+      return;
+    }
+
+    if (connectState === 'pending_sent') {
+      if (!connectRequestId) return;
+      Alert.alert('Withdraw invitation?', `Withdraw your connection invitation to ${displayName}?`, [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Withdraw',
+          style: 'destructive',
+          onPress: async () => {
+            setConnectBusy(true);
+            try {
+              await networkService.cancelConnectionRequest(connectRequestId);
+              setConnectState('none');
+              setConnectRequestId(null);
+            } catch (err) {
+              showToast(friendlyError(err, "Couldn't withdraw invitation. Try again."), 'error');
+            } finally {
+              setConnectBusy(false);
+            }
+          },
+        },
+      ]);
+    }
+  };
+
+  const handleConnectAccept = async () => {
+    if (!connectRequestId || connectBusy) return;
+    setConnectBusy(true);
+    const displayName = creator?.display_name || creator?.username || 'this creator';
+    try {
+      await networkService.acceptConnectionRequest(connectRequestId);
+      setConnectState('connected');
+      setIsFollowing(true);
+      showToast(`You're now connected with ${displayName}`, 'success');
+      DeviceEventEmitter.emit(SB_CONNECTION_REQUESTS_CHANGED);
+    } catch (err) {
+      showToast(friendlyError(err, "Couldn't accept invitation. Try again."), 'error');
+    } finally {
+      setConnectBusy(false);
+    }
+  };
+
+  const handleConnectDecline = async () => {
+    if (!connectRequestId || connectBusy) return;
+    setConnectBusy(true);
+    try {
+      await networkService.declineConnectionRequest(connectRequestId);
+      setConnectState('none');
+      setConnectRequestId(null);
+      DeviceEventEmitter.emit(SB_CONNECTION_REQUESTS_CHANGED);
+    } catch (err) {
+      showToast(friendlyError(err, "Couldn't decline invitation. Try again."), 'error');
+    } finally {
+      setConnectBusy(false);
+    }
+  };
+
   const checkMembershipStatus = async () => {
     if (!user?.id || !creatorId) return;
     const member = await communityService.isMember(creatorId);
@@ -1019,6 +1131,7 @@ export default function CreatorProfileScreen() {
       loadCreatorTracks(),
       loadAlbums(),
       checkFollowStatus(),
+      checkConnectionStatus(),
       checkMembershipStatus(),
       loadBookingStatus(),
       loadCreatorAvailability(),
@@ -1516,7 +1629,7 @@ export default function CreatorProfileScreen() {
           {/* Action Buttons */}
           {user?.id !== creatorId && (
             <View style={styles.actionButtons}>
-              {/* Row 1: Follow + Message */}
+              {/* Row 1: Follow + Connect */}
               <View style={styles.actionRow}>
                 <TouchableOpacity
                   style={[styles.followButton, { backgroundColor: isFollowing ? theme.colors.surface : theme.colors.primary, borderColor: theme.colors.primary }]}
@@ -1526,6 +1639,56 @@ export default function CreatorProfileScreen() {
                     {isFollowing ? 'Following' : 'Follow'}
                   </Text>
                 </TouchableOpacity>
+
+                {connectStateLoaded && connectState === 'pending_received' ? (
+                  <>
+                    <TouchableOpacity
+                      style={[styles.followButton, { backgroundColor: theme.colors.primary, borderColor: theme.colors.primary, opacity: connectBusy ? 0.6 : 1 }]}
+                      onPress={handleConnectAccept}
+                      disabled={connectBusy}
+                    >
+                      <Text style={[styles.followButtonText, { color: '#FFFFFF' }]}>Accept</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={[styles.followButton, { backgroundColor: theme.colors.surface, borderColor: theme.colors.border, opacity: connectBusy ? 0.6 : 1 }]}
+                      onPress={handleConnectDecline}
+                      disabled={connectBusy}
+                    >
+                      <Text style={[styles.followButtonText, { color: theme.colors.textSecondary }]}>Ignore</Text>
+                    </TouchableOpacity>
+                  </>
+                ) : connectStateLoaded && connectState !== 'self' ? (
+                  <TouchableOpacity
+                    style={[
+                      styles.followButton,
+                      { flexDirection: 'row', gap: 6, opacity: connectBusy ? 0.6 : 1 },
+                      connectState === 'none'
+                        ? { backgroundColor: theme.colors.surface, borderColor: theme.colors.primary }
+                        : { backgroundColor: theme.colors.surface, borderColor: theme.colors.border },
+                    ]}
+                    onPress={handleConnect}
+                    disabled={connectBusy || connectState === 'connected'}
+                  >
+                    {connectState === 'pending_sent' && (
+                      <Ionicons name="time-outline" size={16} color={theme.colors.textSecondary} />
+                    )}
+                    {connectState === 'connected' && (
+                      <Ionicons name="checkmark-circle" size={16} color={theme.colors.primary} />
+                    )}
+                    <Text
+                      style={[
+                        styles.followButtonText,
+                        { color: connectState === 'none' ? theme.colors.primary : connectState === 'connected' ? theme.colors.primary : theme.colors.textSecondary },
+                      ]}
+                    >
+                      {connectState === 'none' ? 'Connect' : connectState === 'pending_sent' ? 'Pending' : 'Connected'}
+                    </Text>
+                  </TouchableOpacity>
+                ) : null}
+              </View>
+
+              {/* Row 2: Message + Rate + Tip */}
+              <View style={styles.actionRow}>
                 <TouchableOpacity
                   style={[styles.iconActionBtn, { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }]}
                   onPress={() => {

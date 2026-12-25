@@ -9,13 +9,14 @@ import {
   TouchableOpacity,
   ActivityIndicator,
   Image,
+  DeviceEventEmitter,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { BlurView } from 'expo-blur';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../contexts/ThemeContext';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useRoute } from '@react-navigation/native';
 import { useAuth } from '../contexts/AuthContext';
 import { useNetwork } from '../hooks/useNetwork';
 import { subscriptionService, UsageLimits } from '../services/SubscriptionService';
@@ -34,6 +35,7 @@ import { supabase } from '../lib/supabase';
 import { communityService } from '../services/CommunityService';
 import { useToast } from '../contexts/ToastContext';
 import { friendlyError } from '../utils/friendlyError';
+import { SB_CONNECTION_REQUESTS_CHANGED } from '../lib/connectionEvents';
 
 type NetworkTab = 'connections' | 'invitations' | 'opportunities' | 'communities';
 
@@ -55,6 +57,7 @@ const WalkthroughableView = walkthroughable(View);
 export default function NetworkScreen() {
   const { theme } = useTheme();
   const navigation = useNavigation();
+  const route = useRoute<any>();
   const { user, userProfile, signOut } = useAuth();
   const { showToast } = useToast();
   const {
@@ -70,7 +73,17 @@ export default function NetworkScreen() {
     dismissSuggestion,
     refresh,
   } = useNetwork();
-  const [activeTab, setActiveTab] = useState<NetworkTab>('connections');
+  const [activeTab, setActiveTab] = useState<NetworkTab>(
+    route.params?.tab === 'invitations' ? 'invitations' : 'connections'
+  );
+
+  // Honour a deep-link/notification tap that lands on this screen while it's
+  // already mounted — switch tabs even if the initial state above already ran.
+  useEffect(() => {
+    if (route.params?.tab === 'invitations') {
+      setActiveTab('invitations');
+    }
+  }, [route.params?.tab]);
   const [refreshing, setRefreshing] = useState(false);
   const [sendingIds, setSendingIds] = useState<Set<string>>(new Set());
   const [opportunities, setOpportunities] = useState<OpportunityPost[]>([]);
@@ -236,9 +249,9 @@ export default function NetworkScreen() {
     try {
       const { alreadyPending } = await sendRequest(suggestionId);
       if (alreadyPending) {
-        showToast('Request already sent', 'info');
+        showToast('Invitation already sent', 'info');
       } else {
-        showToast(`Request sent to ${displayName}`, 'success');
+        showToast(`Invitation sent to ${displayName}`, 'success');
       }
     } catch (err: any) {
       console.error('Failed to send connection request:', err);
@@ -247,7 +260,7 @@ export default function NetworkScreen() {
         await signOut();
         return;
       }
-      showToast(friendlyError(err, "Couldn't send request. Try again."), 'error');
+      showToast(friendlyError(err, "Couldn't send invitation. Try again."), 'error');
     } finally {
       setSendingIds((prev) => {
         const next = new Set(prev);
@@ -268,6 +281,7 @@ export default function NetworkScreen() {
   const handleAccept = async (requestId: string) => {
     try {
       await acceptRequest(requestId);
+      DeviceEventEmitter.emit(SB_CONNECTION_REQUESTS_CHANGED);
     } catch (err) {
       console.error('Failed to accept request:', err);
     }
@@ -276,6 +290,7 @@ export default function NetworkScreen() {
   const handleDecline = async (requestId: string) => {
     try {
       await declineRequest(requestId);
+      DeviceEventEmitter.emit(SB_CONNECTION_REQUESTS_CHANGED);
     } catch (err) {
       console.error('Failed to decline request:', err);
     }
