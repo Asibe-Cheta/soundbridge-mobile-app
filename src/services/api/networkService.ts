@@ -155,8 +155,6 @@ export class NetworkService {
 
   /**
    * Get connection requests I've sent, to rebuild "Pending" state after reload.
-   * Each item has no recipient_id yet (additive field coming from the web team) —
-   * callers should tolerate it being absent until then.
    */
   async getSentRequests(page: number = 1, limit: number = 50): Promise<{
     requests: SentConnectionRequest[];

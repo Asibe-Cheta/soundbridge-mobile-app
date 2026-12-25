@@ -41,12 +41,11 @@ export interface ConnectionSuggestion {
   reason: string; // e.g., "Works in Gospel Music"
 }
 
-// A request I sent (GET /api/connections/requests?type=sent). The server does
-// not yet include recipient_id on each item — it's an additive field coming
-// from the web team — so treat it as optional until then.
+// A request I sent (GET /api/connections/requests?type=sent). The `requester`
+// object on each item is the current user, not the recipient — use recipient_id.
 export interface SentConnectionRequest {
   id: string;
-  recipient_id?: string;
+  recipient_id: string;
   status: ConnectionStatus;
   created_at: string;
 }
