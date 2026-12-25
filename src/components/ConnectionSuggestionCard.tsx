@@ -1,24 +1,31 @@
 import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Image } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, Image, ActivityIndicator } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../contexts/ThemeContext';
 import { ConnectionSuggestion } from '../types/network.types';
 import * as Haptics from 'expo-haptics';
 
+export type ConnectStatus = 'none' | 'sending' | 'pending';
+
 interface ConnectionSuggestionCardProps {
   suggestion: ConnectionSuggestion;
+  status?: ConnectStatus;
   onConnect?: (suggestionId: string) => void;
   onRemove?: (suggestionId: string) => void;
 }
 
 export default function ConnectionSuggestionCard({
   suggestion,
+  status = 'none',
   onConnect,
   onRemove,
 }: ConnectionSuggestionCardProps) {
   const { theme } = useTheme();
+  const isSending = status === 'sending';
+  const isPending = status === 'pending';
 
   const handleConnect = () => {
+    if (isSending || isPending) return;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     onConnect?.(suggestion.id);
   };
@@ -92,10 +99,25 @@ export default function ConnectionSuggestionCard({
       {/* Action Buttons */}
       <View style={styles.actions}>
         <TouchableOpacity
-          style={[styles.connectButton, { backgroundColor: theme.colors.primary }]}
+          style={[
+            styles.connectButton,
+            isPending
+              ? { backgroundColor: theme.colors.surface, borderWidth: 1, borderColor: theme.colors.border }
+              : { backgroundColor: theme.colors.primary, opacity: isSending ? 0.7 : 1 },
+          ]}
           onPress={handleConnect}
+          disabled={isSending || isPending}
         >
-          <Text style={styles.connectText}>Connect</Text>
+          {isSending ? (
+            <ActivityIndicator size="small" color="#FFFFFF" />
+          ) : isPending ? (
+            <View style={styles.pendingContent}>
+              <Ionicons name="time-outline" size={14} color={theme.colors.textSecondary} />
+              <Text style={[styles.connectText, { color: theme.colors.textSecondary }]}>Pending</Text>
+            </View>
+          ) : (
+            <Text style={styles.connectText}>Connect</Text>
+          )}
         </TouchableOpacity>
         <TouchableOpacity
           style={[
@@ -196,6 +218,11 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '600',
     color: '#FFFFFF',
+  },
+  pendingContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
   },
   removeButton: {
     paddingVertical: 10,

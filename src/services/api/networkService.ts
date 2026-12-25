@@ -4,6 +4,7 @@ import {
   Connection,
   ConnectionRequest,
   ConnectionSuggestion,
+  SentConnectionRequest,
 } from '../../types/network.types';
 
 interface ConnectionsResponse {
@@ -28,6 +29,16 @@ interface SuggestionsResponse {
 
 interface RequestsResponse {
   requests: ConnectionRequest[];
+  pagination: {
+    page: number;
+    limit: number;
+    total: number;
+    has_more: boolean;
+  };
+}
+
+interface SentRequestsResponse {
+  requests: SentConnectionRequest[];
   pagination: {
     page: number;
     limit: number;
@@ -138,6 +149,43 @@ export class NetworkService {
         return { requests: [], hasMore: false };
       }
       console.error('NetworkService.getPendingRequests:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Get connection requests I've sent, to rebuild "Pending" state after reload.
+   * Each item has no recipient_id yet (additive field coming from the web team) —
+   * callers should tolerate it being absent until then.
+   */
+  async getSentRequests(page: number = 1, limit: number = 50): Promise<{
+    requests: SentConnectionRequest[];
+    hasMore: boolean;
+  }> {
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) {
+        throw new Error('Not authenticated');
+      }
+
+      const response = await apiFetch<SentRequestsResponse>(
+        `/api/connections/requests?type=sent&page=${page}&limit=${limit}`,
+        {
+          method: 'GET',
+          session,
+        }
+      );
+
+      return {
+        requests: response.requests || [],
+        hasMore: response.pagination?.has_more || false,
+      };
+    } catch (error: any) {
+      if (error?.status === 404) {
+        console.warn('NetworkService.getSentRequests: API endpoint not available (404)');
+        return { requests: [], hasMore: false };
+      }
+      console.error('NetworkService.getSentRequests:', error);
       throw error;
     }
   }

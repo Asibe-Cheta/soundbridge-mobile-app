@@ -32,6 +32,8 @@ import ServiceProviderPromptModal from '../components/ServiceProviderPromptModal
 import { SystemTypography as Typography } from '../constants/Typography';
 import { supabase } from '../lib/supabase';
 import { communityService } from '../services/CommunityService';
+import { useToast } from '../contexts/ToastContext';
+import { friendlyError } from '../utils/friendlyError';
 
 type NetworkTab = 'connections' | 'invitations' | 'opportunities' | 'communities';
 
@@ -53,11 +55,13 @@ const WalkthroughableView = walkthroughable(View);
 export default function NetworkScreen() {
   const { theme } = useTheme();
   const navigation = useNavigation();
-  const { user, userProfile } = useAuth();
+  const { user, userProfile, signOut } = useAuth();
+  const { showToast } = useToast();
   const {
     connections,
     suggestions,
     requests: invitations,
+    pendingIds,
     loading,
     error,
     sendRequest,
@@ -68,6 +72,7 @@ export default function NetworkScreen() {
   } = useNetwork();
   const [activeTab, setActiveTab] = useState<NetworkTab>('connections');
   const [refreshing, setRefreshing] = useState(false);
+  const [sendingIds, setSendingIds] = useState<Set<string>>(new Set());
   const [opportunities, setOpportunities] = useState<OpportunityPost[]>([]);
   const [opportunitiesLoading, setOpportunitiesLoading] = useState(false);
   const [communities, setCommunities] = useState<CommunityItem[]>([]);
@@ -215,11 +220,40 @@ export default function NetworkScreen() {
     setActiveTab(tab);
   };
 
+  const getConnectStatus = (suggestionId: string): 'none' | 'sending' | 'pending' => {
+    if (pendingIds.has(suggestionId)) return 'pending';
+    if (sendingIds.has(suggestionId)) return 'sending';
+    return 'none';
+  };
+
   const handleConnect = async (suggestionId: string) => {
+    const target =
+      suggestions.find((s) => s.id === suggestionId) ||
+      bridgeSuggestions.find((s) => s.id === suggestionId);
+    const displayName = target?.display_name || (target as any)?.username || 'this person';
+
+    setSendingIds((prev) => new Set(prev).add(suggestionId));
     try {
-      await sendRequest(suggestionId);
-    } catch (err) {
+      const { alreadyPending } = await sendRequest(suggestionId);
+      if (alreadyPending) {
+        showToast('Request already sent', 'info');
+      } else {
+        showToast(`Request sent to ${displayName}`, 'success');
+      }
+    } catch (err: any) {
       console.error('Failed to send connection request:', err);
+      if (err?.status === 401) {
+        showToast('Your session has expired. Please sign in again.', 'error');
+        await signOut();
+        return;
+      }
+      showToast(friendlyError(err, "Couldn't send request. Try again."), 'error');
+    } finally {
+      setSendingIds((prev) => {
+        const next = new Set(prev);
+        next.delete(suggestionId);
+        return next;
+      });
     }
   };
 
@@ -477,6 +511,7 @@ export default function NetworkScreen() {
                         mutual_connections: 0,
                         reason: s.explanation,
                       }}
+                      status={getConnectStatus(s.id)}
                       onConnect={handleConnect}
                       onRemove={handleDismissBridgeSuggestion}
                     />
@@ -494,6 +529,7 @@ export default function NetworkScreen() {
                     <ConnectionSuggestionCard
                       key={suggestion.id}
                       suggestion={suggestion}
+                      status={getConnectStatus(suggestion.id)}
                       onConnect={handleConnect}
                       onRemove={handleRemove}
                     />

@@ -90,6 +90,9 @@ export const useNetwork = () => {
   const [connections, setConnections] = useState<Connection[]>([]);
   const [suggestions, setSuggestions] = useState<ConnectionSuggestion[]>([]);
   const [requests, setRequests] = useState<ConnectionRequest[]>([]);
+  // User ids I've sent a connection request to that's still pending — drives the
+  // "Pending" button state on suggestion cards instead of removing them from the list.
+  const [pendingIds, setPendingIds] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState(false); // Start false - show cached data immediately
   const [error, setError] = useState<string | null>(null);
   const initialLoadRef = useRef(false);
@@ -194,14 +197,40 @@ export const useNetwork = () => {
     }
   }, [user, session]);
 
-  // Send connection request
+  // Rebuild pending state after reload: who have I already sent a request to.
+  const loadSentRequests = useCallback(async () => {
+    if (!user || !session) return;
+    try {
+      const { requests: sent } = await networkService.getSentRequests();
+      setPendingIds((prev) => {
+        const next = new Set(prev);
+        sent.forEach((r) => {
+          if (r.status === 'pending' && r.recipient_id) {
+            next.add(r.recipient_id);
+          }
+        });
+        return next;
+      });
+    } catch (err) {
+      console.error('Failed to load sent requests:', err);
+    }
+  }, [user, session]);
+
+  // Send connection request. Keeps the person in `suggestions` — the card
+  // switches to a "Pending" state via pendingIds instead of disappearing.
   const sendRequest = useCallback(
-    async (userId: string, message?: string) => {
+    async (userId: string, message?: string): Promise<{ alreadyPending: boolean }> => {
       try {
         await networkService.sendConnectionRequest(userId, message);
-        // Remove from suggestions
-        setSuggestions((prev) => prev.filter((s) => s.id !== userId));
-      } catch (err) {
+        setPendingIds((prev) => new Set(prev).add(userId));
+        return { alreadyPending: false };
+      } catch (err: any) {
+        const serverMessage: string = err?.body?.error || err?.message || '';
+        if (err?.status === 400 && /already exists/i.test(serverMessage)) {
+          // Already requested in an earlier session — treat it the same as success.
+          setPendingIds((prev) => new Set(prev).add(userId));
+          return { alreadyPending: true };
+        }
         throw err;
       }
     },
@@ -267,6 +296,7 @@ export const useNetwork = () => {
       setConnections([]);
       setSuggestions([]);
       setRequests([]);
+      setPendingIds(new Set());
       return;
     }
 
@@ -278,6 +308,7 @@ export const useNetwork = () => {
           loadConnections(false),
           loadSuggestions(false),
           loadRequests(false),
+          loadSentRequests(),
         ]);
 
         initialLoadRef.current = true;
@@ -289,6 +320,7 @@ export const useNetwork = () => {
             loadConnections(true),
             loadSuggestions(true),
             loadRequests(true),
+            loadSentRequests(),
           ]);
           backgroundRefreshRef.current = false;
         }, 100);
@@ -300,18 +332,20 @@ export const useNetwork = () => {
           loadConnections(true),
           loadSuggestions(true),
           loadRequests(true),
+          loadSentRequests(),
         ]);
         setLoading(false);
       }
     };
 
     loadAll();
-  }, [authLoading, user, session, loadConnections, loadSuggestions, loadRequests]);
+  }, [authLoading, user, session, loadConnections, loadSuggestions, loadRequests, loadSentRequests]);
 
   return {
     connections,
     suggestions,
     requests,
+    pendingIds,
     loading,
     error,
     sendRequest,
@@ -324,6 +358,7 @@ export const useNetwork = () => {
         loadConnections(true),
         loadSuggestions(true),
         loadRequests(true),
+        loadSentRequests(),
       ]);
       setLoading(false);
     },
