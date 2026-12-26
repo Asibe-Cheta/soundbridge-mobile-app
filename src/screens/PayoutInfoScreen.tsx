@@ -1,4 +1,4 @@
-import React, { useMemo, useEffect } from 'react';
+import React, { useMemo } from 'react';
 import {
   View,
   Text,
@@ -17,7 +17,6 @@ import { useAuth } from '../contexts/AuthContext';
 import BackButton from '../components/BackButton';
 import { SystemTypography as Typography } from '../constants/Typography';
 import { deepLinkingService } from '../services/DeepLinkingService';
-import { nudgeService } from '../services/NudgeService';
 
 const HOW_TO_TIPS = [
   { icon: 'logo-instagram' as const, text: 'Share your profile on Instagram so your followers can listen and add to your play count.' },
@@ -42,10 +41,6 @@ export default function PayoutInfoScreen() {
   }, [user?.id, userProfile?.username]);
 
   const displayName = userProfile?.display_name || userProfile?.username || 'my profile';
-
-  useEffect(() => {
-    if (user?.id) nudgeService.markTappedForScreen('PayoutInfo', user.id);
-  }, [user?.id]);
 
   const handleShareProfile = async () => {
     if (!profileLink) return;

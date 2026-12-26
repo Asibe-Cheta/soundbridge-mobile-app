@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React from 'react';
 import {
   View,
   Text,
@@ -12,10 +12,8 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import { useTheme } from '../contexts/ThemeContext';
-import { useAuth } from '../contexts/AuthContext';
 import BackButton from '../components/BackButton';
 import { SystemTypography as Typography } from '../constants/Typography';
-import { nudgeService } from '../services/NudgeService';
 
 const WHY_IT_WORKS = [
   { icon: 'location-outline' as const, text: 'Location matched to your event venue so only nearby fans are notified.' },
@@ -27,11 +25,6 @@ const WHY_IT_WORKS = [
 export default function EventPromotionInfoScreen() {
   const navigation = useNavigation<any>();
   const { theme } = useTheme();
-  const { user } = useAuth();
-
-  useEffect(() => {
-    if (user?.id) nudgeService.markTappedForScreen('EventPromotionInfo', user.id);
-  }, [user?.id]);
 
   return (
     <View style={styles.container}>

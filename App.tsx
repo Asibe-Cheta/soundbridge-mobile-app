@@ -215,7 +215,6 @@ import { postSignupSetupState } from './src/services/PostSignupSetupState';
 
 import { notificationService } from './src/services/NotificationService';
 import EventPromotionTrackingService from './src/services/EventPromotionTrackingService';
-import { nudgeService } from './src/services/NudgeService';
 import BroadcastBanner from './src/components/BroadcastBanner';
 import { metaEventsService } from './src/services/MetaEventsService';
 import { locationUpdateService } from './src/services/LocationUpdateService';
@@ -736,8 +735,9 @@ function AppNavigator() {
         notificationService.initialize().then(success => {
           if (success) {
             console.log('✅ Notification service ready');
-            // Evaluate fan-acquisition nudges after notifications are ready
-            nudgeService.evaluateAndFire(user.id);
+            // Clear any nudge notifications still scheduled on this device from
+            // before nudges were removed
+            notificationService.cancelScheduledNudges();
           }
         });
       }

@@ -13,11 +13,9 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import { useTheme } from '../contexts/ThemeContext';
-import { useAuth } from '../contexts/AuthContext';
 import BackButton from '../components/BackButton';
 import { SystemTypography as Typography } from '../constants/Typography';
 import { supabase } from '../lib/supabase';
-import { nudgeService } from '../services/NudgeService';
 
 const MILESTONE = 2000;
 
@@ -42,7 +40,6 @@ const SECTIONS = [
 export default function ComingSoonScreen() {
   const navigation = useNavigation<any>();
   const { theme } = useTheme();
-  const { user } = useAuth();
   const [userCount, setUserCount] = useState<number | null>(null);
 
   useEffect(() => {
@@ -55,10 +52,6 @@ export default function ComingSoonScreen() {
       } catch {}
     })();
   }, []);
-
-  useEffect(() => {
-    if (user?.id) nudgeService.markTappedForScreen('ComingSoon', user.id);
-  }, [user?.id]);
 
   const progress = userCount !== null ? Math.min(userCount / MILESTONE, 1) : null;
 

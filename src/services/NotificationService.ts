@@ -1663,6 +1663,24 @@ class NotificationService {
     }
   }
 
+  // Nudges were removed (repeating fan-acquisition reminders booked locally
+  // on the phone). Cancel any still sitting in the OS scheduler from before
+  // this build — leaves event reminders and every other scheduled type alone.
+  async cancelScheduledNudges(): Promise<void> {
+    try {
+      const scheduled = await Notifications.getAllScheduledNotificationsAsync();
+      const nudges = scheduled.filter(n => n.content.data?.type === 'nudge');
+      await Promise.all(
+        nudges.map(n => Notifications.cancelScheduledNotificationAsync(n.identifier))
+      );
+      if (nudges.length > 0) {
+        console.log(`✅ Cancelled ${nudges.length} scheduled nudge notification(s)`);
+      }
+    } catch (error) {
+      console.error('❌ Error cancelling scheduled nudges:', error);
+    }
+  }
+
   // ===== CLEANUP =====
 
   cleanup(): void {
